@@ -106,14 +106,14 @@ export function migrateV3ToV4(legacy) {
     const countryKey = key(old.countryCode, countryName);
     let country = null;
     if (countryName) country = add(countries, countryKey, "country", {
-      name: countryName, countryCode: old.countryCode || null, status: "none"
+      name: countryName, countryCode: /^[A-Z]{2}$/i.test(String(old.countryCode || "")) ? String(old.countryCode).toUpperCase() : null, status: "none"
     });
 
     let parent = country;
     const regionName = String(old.region || (old.type === "region" ? old.name : "")).trim();
     if (regionName) {
       const region = add(regions, key(countryKey, regionName), "region", {
-        name: regionName, parentId: country?.id || null, countryCode: old.countryCode || null
+        name: regionName, parentId: country?.id || null, countryCode: /^[A-Z]{2}$/i.test(String(old.countryCode || "")) ? String(old.countryCode).toUpperCase() : null
       });
       parent = region;
     }
@@ -122,7 +122,7 @@ export function migrateV3ToV4(legacy) {
     if (cityName) {
       const city = add(cities, key(countryKey, cityName), "city", {
         name: cityName, parentId: parent?.id || country?.id || null,
-        countryCode: old.countryCode || null
+        countryCode: /^[A-Z]{2}$/i.test(String(old.countryCode || "")) ? String(old.countryCode).toUpperCase() : null
       });
       parent = city;
     }
@@ -145,7 +145,7 @@ export function migrateV3ToV4(legacy) {
     if (old.name && old.type === "place") {
       atlas.entities.push(createEntity("place", {
         name: old.name, parentId: parent?.id || country?.id || null,
-        countryCode: old.countryCode || null, status: "visited",
+        countryCode: /^[A-Z]{2}$/i.test(String(old.countryCode || "")) ? String(old.countryCode).toUpperCase() : null, status: "visited",
         visitDate: old.date || null,
         notes: old.note ? [normalizeNote({ text: old.note, eventDate: old.date || null })] : []
       }));
@@ -169,8 +169,28 @@ export function validateAtlas(value) {
     if (!Array.isArray(entity.notes) || !Array.isArray(entity.visitDates))
       throw new Error("Invalid entity structure");
   }
+  const byId = new Map(value.entities.map(entity => [entity.id, entity]));
+  const allowedParents = {
+    country: [],
+    region: ["country"],
+    city: ["country", "region"],
+    place: ["country", "region", "city"]
+  };
   for (const entity of value.entities) {
     if (entity.parentId && !ids.has(entity.parentId)) throw new Error("Missing parent entity");
+    if (entity.parentId) {
+      const parent = byId.get(entity.parentId);
+      if (!allowedParents[entity.type].includes(parent.type)) throw new Error("Invalid parent type");
+    } else if (entity.type !== "country") {
+      throw new Error("Non-country entity must have a parent");
+    }
+    const seen = new Set([entity.id]);
+    let parentId = entity.parentId;
+    while (parentId) {
+      if (seen.has(parentId)) throw new Error("Circular parent relationship");
+      seen.add(parentId);
+      parentId = byId.get(parentId)?.parentId || null;
+    }
   }
   return value;
 }
