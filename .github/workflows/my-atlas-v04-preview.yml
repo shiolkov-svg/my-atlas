@@ -24,16 +24,14 @@ jobs:
       - name: Run data model tests
         working-directory: v04
         run: npm test
-      - name: Build preview ZIP
+      - name: Prepare preview folder
         run: |
           mkdir -p package
           cp -R v04 package/my-atlas-v04
           cp v04/PREVIEW.md package/START-HERE.md
-          cd package
-          zip -qr ../my-atlas-v04-preview.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: my-atlas-v04-preview
-          path: my-atlas-v04-preview.zip
+          path: package/
           if-no-files-found: error
           retention-days: 14
