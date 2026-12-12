@@ -123,7 +123,7 @@ function saveEntity(event) {
   event.preventDefault();
   const type=$("entityType").value, name=$("entityName").value.trim();
   const countryName=$("countryName").value.trim(), code=$("countryName").dataset.code || null;
-  const regionName=$("regionName").value.trim(), cityName=$("cityName").value.trim();
+  const regionName=$("regionName").value.trim(), cityName=type==="city" ? ( $("cityName").value.trim() || name ) : $("cityName").value.trim();
   if (!name) { $("formError").textContent=tr("enterName"); $("entityName").focus(); return; }
   if (type!=="country" && !countryName) { $("formError").textContent=tr("needCountry"); $("countryName").focus(); return; }
   const country = type==="country" ? null : ensureCountry(countryName,code);
@@ -202,7 +202,7 @@ $("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newN
 $("cancelNoteBtn").addEventListener("click",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
 $("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("newNoteText").value.trim();if(!text||!selectedEntityId)return;addNote(atlas,selectedEntityId,text,$("newNoteDate").value||null);persist();renderNotes();$("noteForm").reset();$("noteForm").hidden=true;});
 $("geoSearchBtn").addEventListener("click",async()=>{
-  const query=$("cityName").value.trim(), code=$("countryName").dataset.code || "";
+  const query=($("cityName").value.trim() || $("entityName").value.trim()), code=$("countryName").dataset.code || "";
   if(query.length<2){$("formError").textContent=tr("enterCity");return;}
   $("formError").textContent="";$("geoResults").hidden=false;$("geoResults").textContent=language==="ru"?"Ищем варианты…":"Searching…";
   try{
