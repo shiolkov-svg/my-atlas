@@ -75,9 +75,10 @@ test("validation enforces the geographic parent hierarchy", () => {
   atlas.entities.push(country, city);
   assert.doesNotThrow(() => validateAtlas(atlas));
   const invalid = emptyAtlas();
-  const region = createEntity("region", { name: "Harju" });
-  invalid.entities.push(region);
-  assert.doesNotThrow(() => validateAtlas(invalid));
+  const parentPlace = createEntity("place", { name: "Museum", parentId: country.id });
+  const invalidRegion = createEntity("region", { name: "Harju", parentId: parentPlace.id });
+  invalid.entities.push(country, parentPlace, invalidRegion);
+  assert.throws(() => validateAtlas(invalid), /Invalid parent type/);
 });
 
 test("validation rejects invalid parent types that could create circular relationships", () => {
