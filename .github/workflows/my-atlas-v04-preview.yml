@@ -1,4 +1,4 @@
-name: MY ATLAS v0.4 preview package
+name: MY ATLAS v0.4 preview
 
 on:
   push:
@@ -24,31 +24,16 @@ jobs:
       - name: Run data model tests
         working-directory: v04
         run: npm test
-      - name: Prepare preview package
+      - name: Build preview ZIP
         run: |
-          mkdir -p preview-package
-          cp -R v04 preview-package/my-atlas-v04
-          cat > preview-package/START-HERE.txt <<'EOF'
-MY ATLAS 0.4 — LOCAL PREVIEW
-
-1. Unzip this package.
-2. Open Terminal on your Mac.
-3. In Terminal, type: cd 
-   (leave a space after cd)
-4. Drag the unzipped folder "my-atlas-v04" into the Terminal window and press Enter.
-5. Type: python3 -m http.server 8000
-6. Open this address in your browser: http://localhost:8000
-
-To stop the local server, return to Terminal and press Control+C.
-
-This is a test preview. Data is stored only in this browser on this device.
-The preview uses the separate MY ATLAS v0.4 storage key and does not change v0.3.
-Keep backups of any test data you want to preserve.
-The map and city search require an internet connection.
-EOF
+          mkdir -p package
+          cp -R v04 package/my-atlas-v04
+          cp v04/PREVIEW.md package/START-HERE.md
+          cd package
+          zip -qr ../my-atlas-v04-preview.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: my-atlas-v04-preview
-          path: preview-package/
+          path: my-atlas-v04-preview.zip
           if-no-files-found: error
           retention-days: 14
