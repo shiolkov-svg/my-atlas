@@ -284,8 +284,17 @@ function initMap() {
 }
 function featureName(feature){const p=feature.properties||{};return p.ADMIN||p.name||p.NAME||"";}
 function countryStyle(feature) {
-  const found=atlas.entities.some(x=>x.type==="country" && norm(nameOf(x))===norm(featureName(feature)) &&
-    atlas.entities.some(child=>child.id!==x.id && getAncestor(child,"country")?.id===x.id && child.status==="visited"));
+  const props=feature.properties||{};
+  const mapName=norm(featureName(feature));
+  const mapCode=String(props.ISO_A2||props.iso_a2||props.ADM0_A2||"").toUpperCase();
+  const found=atlas.entities.some(country=>{
+    if(country.type!=="country") return false;
+    const names=[country.names?.local,country.names?.international,...(country.names?.aliases||[])].filter(Boolean).map(norm);
+    const matchesName=names.includes(mapName);
+    const matchesCode=mapCode && country.countryCode && String(country.countryCode).toUpperCase()===mapCode;
+    const hasVisitedChild=atlas.entities.some(child=>child.id!==country.id && getAncestor(child,"country")?.id===country.id && child.status==="visited");
+    return country.status==="visited" || hasVisitedChild || matchesName && (country.status==="visited" || hasVisitedChild) || matchesCode && (country.status==="visited" || hasVisitedChild);
+  });
   return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
 }
 function updateMapStyles(){if(countryLayer)countryLayer.setStyle(countryStyle);updateCityMarkers();}
