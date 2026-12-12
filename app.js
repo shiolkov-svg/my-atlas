@@ -15,7 +15,7 @@ function isVisited(feature){return data.visitedCountries.includes(countryCode(fe
 function styleCountry(feature){return {color:'#c8d2cc',weight:.65,fillColor:isVisited(feature)?'#668a78':'#e8eeea',fillOpacity:1};}
 
 const map=L.map('map',{worldCopyJump:true,minZoom:2,zoomControl:true,scrollWheelZoom:false}).setView([25,10],2);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5p44_1_37461531d9410751cc9dfab7,{attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5p44_1_37461531d9410751cc9dfab7',{attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
 fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
  .then(r=>{if(!r.ok)throw new Error('Не удалось загрузить границы стран');return r.json();})
  .then(geo=>{
