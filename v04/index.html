@@ -72,10 +72,10 @@
         <label><span data-i18n="type">Тип записи</span><select id="entityType"><option value="country">Страна</option><option value="region">Регион / область</option><option value="city" selected>Город</option><option value="place">Место / достопримечательность</option></select></label>
         <label><span data-i18n="status">Статус</span><select id="entityStatus"><option value="visited">Посещено</option><option value="wishlist">Хочу посетить</option><option value="none">Не отмечено</option></select></label>
       </div>
-      <label><span data-i18n="name">Название</span><input id="entityName" required maxlength="140" placeholder="Например, Самара" autocomplete="off"></label>
+      <label id="nameLabel" class="required-field"><span data-i18n="name">Название</span><input id="entityName" required maxlength="140" placeholder="Например, Самара" autocomplete="off"></label>
       <div class="field-grid">
-        <label><span data-i18n="country">Страна</span><input id="countryName" maxlength="120" placeholder="Страна"></label>
-        <label><span data-i18n="region">Регион / область</span><input id="regionName" maxlength="120" placeholder="Регион"></label>
+        <label id="countryLabel" class="required-field"><span data-i18n="country">Страна</span><input id="countryName" maxlength="120" placeholder="Страна"></label>
+        <label id="regionLabel"><span data-i18n="region">Регион / область</span><input id="regionName" maxlength="120" placeholder="Регион"></label>
       </div>
       <label><span data-i18n="city">Город</span><input id="cityName" maxlength="120" placeholder="Город"></label>
       <div class="search-row">
@@ -85,6 +85,16 @@
       <div id="geoResults" class="geo-results" hidden></div>
       <label><span data-i18n="visitDate">Дата посещения</span><input id="visitDate" type="date"></label>
       <label><span data-i18n="firstNote">Первое впечатление (необязательно)</span><textarea id="noteText" rows="3" maxlength="5000" placeholder="Что запомнилось, понравилось или удивило?"></textarea></label>
+      <div id="duplicatePanel" class="duplicate-panel" hidden>
+        <strong id="duplicateTitle"></strong>
+        <p id="duplicateMeta"></p>
+        <span>Этот объект уже есть в атласе. Можно дополнить существующую запись — заметки и даты сохранятся.</span>
+        <div class="duplicate-actions">
+          <button type="button" class="primary-btn" id="updateDuplicateBtn">Обновить запись</button>
+          <button type="button" class="secondary-btn" id="openDuplicateBtn">Открыть карточку</button>
+          <button type="button" class="secondary-btn" id="cancelDuplicateBtn">Отмена</button>
+        </div>
+      </div>
       <p class="form-error" id="formError" role="alert"></p>
       <div class="dialog-actions">
         <button type="button" class="secondary-btn" id="cancelEntityDialog" data-i18n="cancel">Отмена</button>
