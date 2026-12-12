@@ -181,8 +181,6 @@ export function validateAtlas(value) {
     if (entity.parentId) {
       const parent = byId.get(entity.parentId);
       if (!allowedParents[entity.type].includes(parent.type)) throw new Error("Invalid parent type");
-    } else if (entity.type !== "country") {
-      throw new Error("Non-country entity must have a parent");
     }
     const seen = new Set([entity.id]);
     let parentId = entity.parentId;
