@@ -118,6 +118,16 @@ function updateRequiredFields() {
   $("countryLabel").classList.toggle("required-field", countryRequired);
   $("countryLabel").hidden = !countryRequired;
   $("regionLabel").hidden = type === "country" || type === "region";
+  $("cityLabel").hidden = type !== "place";
+  $("geoSearchBtn").hidden = type !== "city" && type !== "place";
+  $("geoHint").hidden = type !== "city" && type !== "place";
+  const labels = {
+    country: language === "ru" ? "Название страны" : "Country name",
+    region: language === "ru" ? "Название региона" : "Region name",
+    city: language === "ru" ? "Город" : "City",
+    place: language === "ru" ? "Название места" : "Place name"
+  };
+  $("nameText").textContent = labels[type];
   $("entityName").required = true;
 }
 function openEntityDialog(type="city", country=null) {
@@ -301,7 +311,7 @@ $("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newN
 $("cancelNoteBtn").addEventListener("click",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
 $("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("newNoteText").value.trim();if(!text||!selectedEntityId)return;addNote(atlas,selectedEntityId,text,$("newNoteDate").value||null);persist();renderNotes();$("noteForm").reset();$("noteForm").hidden=true;});
 $("geoSearchBtn").addEventListener("click",async()=>{
-  const query=($("cityName").value.trim() || $("entityName").value.trim()), code=$("countryName").dataset.code || "";
+  const query=($("entityType").value === "city" ? $("entityName").value.trim() : $("cityName").value.trim()), code=$("countryName").dataset.code || "";
   if(query.length<2){$("formError").textContent=tr("enterCity");return;}
   $("formError").textContent="";$("geoResults").hidden=false;$("geoResults").textContent=language==="ru"?"Ищем варианты…":"Searching…";
   try{
@@ -315,7 +325,8 @@ $("geoSearchBtn").addEventListener("click",async()=>{
       btn.textContent=title;
       const small=document.createElement("small");small.textContent=[result.region,result.country,result.displayName].filter(Boolean).join(" · ");btn.append(small);
       btn.addEventListener("click",()=>{
-        $("cityName").value=result.city || result.names.local;
+        if ($("entityType").value === "city") $("entityName").value = result.city || result.names.local;
+        else $("cityName").value=result.city || result.names.local;
         $("regionName").value=result.region || "";
         $("countryName").value=result.country || $("countryName").value;
         $("countryName").dataset.code=result.countryCode || code;
