@@ -4,6 +4,7 @@
  */
 export const SCHEMA_VERSION = 4;
 export const ENTITY_TYPES = Object.freeze(["country", "region", "city", "place"]);
+export const ENTITY_STATUSES = Object.freeze(["none", "visited", "wishlist"]);
 
 const now = () => new Date().toISOString();
 const makeId = () => globalThis.crypto?.randomUUID?.() ??
@@ -27,6 +28,7 @@ export function normalizeNames(input = {}) {
 
 export function createEntity(type, fields = {}) {
   if (!ENTITY_TYPES.includes(type)) throw new Error("Unknown entity type");
+  const status = ENTITY_STATUSES.includes(fields.status) ? fields.status : "none";
   const entity = {
     id: fields.id || makeId(), type,
     parentId: fields.parentId || null,
@@ -36,7 +38,7 @@ export function createEntity(type, fields = {}) {
       Number.isFinite(fields.coordinates.lon) ? {
         lat: fields.coordinates.lat, lon: fields.coordinates.lon
       } : null,
-    status: fields.status === "wishlist" ? "wishlist" : "visited",
+    status,
     visitDates: [...new Set((fields.visitDates || (fields.visitDate ? [fields.visitDate] : []))
       .filter(Boolean))].sort(),
     notes: Array.isArray(fields.notes) ? fields.notes.map(normalizeNote) : [],
@@ -104,7 +106,7 @@ export function migrateV3ToV4(legacy) {
     const countryKey = key(old.countryCode, countryName);
     let country = null;
     if (countryName) country = add(countries, countryKey, "country", {
-      name: countryName, countryCode: old.countryCode || null
+      name: countryName, countryCode: old.countryCode || null, status: "none"
     });
 
     let parent = country;
@@ -127,12 +129,14 @@ export function migrateV3ToV4(legacy) {
 
     if (old.type === "city" && cityName) {
       const city = cities.get(key(countryKey, cityName));
+      city.status = "visited";
       if (old.date && !city.visitDates.includes(old.date)) city.visitDates.push(old.date);
       if (old.note) city.notes.push(normalizeNote({ text: old.note, eventDate: old.date || null }));
       continue;
     }
     if (old.type === "region" && regionName && old.name === regionName) {
       const region = regions.get(key(countryKey, regionName));
+      region.status = "visited";
       if (old.date && !region.visitDates.includes(old.date)) region.visitDates.push(old.date);
       if (old.note) region.notes.push(normalizeNote({ text: old.note, eventDate: old.date || null }));
       continue;
@@ -141,7 +145,7 @@ export function migrateV3ToV4(legacy) {
     if (old.name && old.type === "place") {
       atlas.entities.push(createEntity("place", {
         name: old.name, parentId: parent?.id || country?.id || null,
-        countryCode: old.countryCode || null,
+        countryCode: old.countryCode || null, status: "visited",
         visitDate: old.date || null,
         notes: old.note ? [normalizeNote({ text: old.note, eventDate: old.date || null })] : []
       }));
@@ -160,6 +164,7 @@ export function validateAtlas(value) {
   for (const entity of value.entities) {
     if (!entity.id || ids.has(entity.id) || !ENTITY_TYPES.includes(entity.type))
       throw new Error("Invalid or duplicate entity");
+    if (!ENTITY_STATUSES.includes(entity.status)) throw new Error("Invalid entity status");
     ids.add(entity.id);
     if (!Array.isArray(entity.notes) || !Array.isArray(entity.visitDates))
       throw new Error("Invalid entity structure");
