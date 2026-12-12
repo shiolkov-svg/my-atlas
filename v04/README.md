@@ -1,21 +1,35 @@
 # MY ATLAS 0.4 — development foundation
 
-This folder contains the isolated v0.4 data layer. The production v0.3 files at the repository root are intentionally unchanged.
+This is an isolated development area. The production v0.3 files at the repository root are intentionally unchanged.
+
+## Modules
+
+- `data-model.js` — linked country / region / city / place entities, names, visit status, visit dates, notes, validation and v3 migration.
+- `geo-search.js` — explicit city lookup through a replaceable geocoder adapter; no autocomplete.
+- `i18n.js` — Russian and English interface strings, separate from geographic names.
+- `storage.js` — isolated local persistence and JSON import/export using a v0.4-only storage key.
+- `tests/` — automated checks for the data model and localization.
 
 ## Data principles
 
-- A geographic object has a stable ID and a type: country, region, city, or place.
-- Child objects refer to parents by ID, not by display-name strings.
-- Local, international, and alternative names are stored separately.
-- Visit status is independent from notes; wishlist is supported by the model.
+- Geographic objects have stable IDs and parent links.
+- A country can exist without being marked visited.
+- Visit status is independent from notes; wishlist is supported.
 - Each object can contain multiple dated notes and multiple visit dates.
-- Import validates the complete structure; v3 flat records can be migrated.
-- Interface language and geographic-name display policy are separate preferences.
+- Local, international and alternative names are stored separately.
+- Interface language and geographic-name display policy are independent.
+- Imports are explicit and validated. Fresh v0.4 data starts empty.
 
-## Current scope
+## Checks
 
-The data module is implemented as a standalone ES module. It is not yet connected to the production UI. Geocoding, the new interface, service-worker cache revision, and end-to-end browser checks remain subsequent steps. Do not publish this folder as the live app until integration and testing are complete.
+Run `npm test` from this directory. GitHub Actions is configured to run the same checks for pushes to `develop/0.4`.
 
-## Deliberate data handling
+## Important limitations
 
-The user's current v3 test entries are not seeded into a fresh v4 atlas. Migration exists only for a deliberate future import of a backup file.
+The modules are not yet integrated into the production UI. Geocoding currently uses the public Nominatim endpoint for low-volume personal testing; its policy does not make it suitable as the backend for a public multi-user product. The adapter is replaceable.
+
+No live browser preview or end-to-end UI test has been completed. Do not publish this directory as the live app until integration, accessibility, mobile layout, import/export and browser behavior are tested.
+
+## Data safety
+
+The v0.4 storage key is `my-atlas-data-v04`. The v0.3 key `my-atlas-data-v02` is not read, modified or deleted. The user's current v3 test records are not seeded into the fresh v4 atlas.
