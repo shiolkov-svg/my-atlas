@@ -24,47 +24,66 @@
       <div>
         <p class="eyebrow">ВАШ ЛИЧНЫЙ АТЛАС</p>
         <h1>Мир, который<br class="mobile-break"> вы открыли.</h1>
-        <p class="subhead">Отмечайте страны, города и места, где уже побывали.</p>
+        <p class="subhead">Отмечайте не страны целиком, а города, регионы и места, в которых действительно побывали.</p>
       </div>
       <div class="stats" aria-live="polite">
-        <div class="stat"><strong id="countryCount">0</strong><span>стран</span></div>
-        <div class="stat"><strong id="placeCount">0</strong><span>мест</span></div>
+        <div class="stat"><strong id="countryCount">0</strong><span>стран с записями</span></div>
+        <div class="stat"><strong id="cityCount">0</strong><span>городов</span></div>
         <div class="stat"><strong id="regionCount">0</strong><span>регионов</span></div>
+        <div class="stat"><strong id="placeCount">0</strong><span>мест</span></div>
       </div>
     </section>
     <section class="map-wrap">
       <div class="map-toolbar">
         <div class="map-label"><span class="live-dot"></span> КАРТА ПУТЕШЕСТВИЙ</div>
-        <div class="map-legend"><span><i class="legend-visited"></i> Посещено</span><span><i class="legend-unvisited"></i> Не посещено</span></div>
+        <div class="map-legend"><span><i class="legend-visited"></i> Есть записи</span><span><i class="legend-unvisited"></i> Нет записей</span></div>
       </div>
       <div id="map" role="application" aria-label="Интерактивная карта мира"></div>
-      <div class="map-hint">Нажмите на страну, чтобы отметить её посещённой</div>
+      <div class="map-hint">Выберите страну, чтобы посмотреть города и места, которые вы посетили</div>
     </section>
     <section class="bottom-grid">
       <div class="panel places-panel">
-        <div class="panel-heading"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2>Мои места</h2></div><button class="primary-btn" id="addPlaceBtn">＋ Добавить место</button></div>
-        <div id="placesList" class="places-list"><div class="empty-state">Пока здесь пусто.<br>Добавьте первое место или выберите страну на карте.</div></div>
+        <div class="panel-heading"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2>Мои путешествия</h2></div><button class="primary-btn" id="addPlaceBtn">＋ Добавить запись</button></div>
+        <section class="cities-block">
+          <h3>Посещённые города</h3>
+          <div id="visitedCitiesList" class="city-chips"><div class="empty-state compact">Города появятся здесь после добавления.</div></div>
+        </section>
+        <div class="list-subheading">Все записи</div>
+        <div id="placesList" class="places-list"><div class="empty-state">Пока здесь пусто.<br>Выберите страну на карте или добавьте первую запись.</div></div>
       </div>
       <aside class="panel note-panel">
-        <p class="eyebrow">КАК ЭТО РАБОТАЕТ</p>
-        <h2>Ваши открытия —<br>на одной карте.</h2>
-        <p>MY ATLAS сохраняет ваши путешествия на этом устройстве. Данные можно в любой момент экспортировать и перенести.</p>
+        <p class="eyebrow">ПРИНЦИП MY ATLAS</p>
+        <h2>Не просто страна.<br>А места, где ты был.</h2>
+        <p>Страна появляется в статистике и окрашивается на карте только после того, как в ней добавлена хотя бы одна запись о посещённом городе, регионе или месте.</p>
         <button class="text-btn" id="exportBtn">Экспортировать данные <span>↗</span></button>
       </aside>
     </section>
   </main>
+
   <dialog id="placeDialog" class="dialog">
     <form method="dialog" id="placeForm">
-      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2>Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
-      <label>Название места<input id="placeName" required maxlength="100" placeholder="Например, Старый город" /></label>
+      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
+      <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" /></label>
       <label>Страна<input id="placeCountry" maxlength="100" placeholder="Страна" /></label>
+      <input id="placeCountryCode" type="hidden" />
       <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Регион" /></label><label>Город<input id="placeCity" maxlength="100" placeholder="Город" /></label></div>
       <div class="form-row"><label>Дата посещения<input id="placeDate" type="date" /></label><label>Тип<select id="placeType"><option value="place">Место</option><option value="city">Город</option><option value="region">Регион</option></select></label></div>
       <label>Заметка<textarea id="placeNote" rows="3" maxlength="1000" placeholder="Что запомнилось?"></textarea></label>
       <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button class="primary-btn" id="savePlaceBtn" value="default">Сохранить</button></div>
     </form>
   </dialog>
-  <dialog id="countryDialog" class="dialog country-dialog"><form method="dialog"><div class="dialog-head"><div><p class="eyebrow">СТРАНА НА КАРТЕ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div><p class="country-status" id="countryStatus"></p><div class="dialog-actions"><button class="secondary-btn" value="cancel">Закрыть</button><button class="primary-btn" id="toggleCountryBtn" value="default">Отметить посещённой</button></div></form></dialog>
+
+  <dialog id="countryDialog" class="dialog country-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" id="closeCountryDialog" aria-label="Закрыть">×</button></div>
+    <p class="country-status" id="countryStatus">Пока нет записей в этой стране.</p>
+    <div id="countryPlacesList" class="country-places-list"></div>
+    <div class="country-actions">
+      <button class="secondary-btn" id="addCountryRegionBtn">＋ Регион</button>
+      <button class="secondary-btn" id="addCountryCityBtn">＋ Город</button>
+      <button class="primary-btn" id="addCountryPlaceBtn">＋ Место</button>
+    </div>
+  </dialog>
+
   <input type="file" id="importFile" accept="application/json,.json" hidden />
   <footer>MY ATLAS <span>ЛИЧНАЯ КАРТА ВАШИХ ПУТЕШЕСТВИЙ</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
