@@ -1,0 +1,241 @@
+import { createEntity, addNote, updateNote, removeNote, importAtlas, exportAtlas } from "./data-model.js";
+import { createLocalStorageAdapter } from "./storage.js";
+import { createNominatimProvider, toCityEntityFields } from "./geo-search.js";
+import { t, getDisplayName, getLanguage } from "./i18n.js";
+
+const $ = id => document.getElementById(id);
+const storage = createLocalStorageAdapter();
+const geo = createNominatimProvider();
+let atlas = storage.load();
+let language = getLanguage(atlas.preferences?.interfaceLanguage || "ru");
+let selectedEntityId = null;
+let selectedCountryOnMap = null;
+let map, countryLayer, cityLayer;
+
+const words = {
+  ru: {
+    eyebrow:"ВАШ ЛИЧНЫЙ АТЛАС",headline:"Мир, который вы открыли.",subhead:"Города, регионы, места и личные впечатления — на одной карте.",
+    countries:"Стран",cities:"Городов",regions:"Регионов",notes:"Заметок",mapTitle:"КАРТА ПУТЕШЕСТВИЙ",mapCaption:"Нажмите на страну, чтобы открыть её карточку",hasRecords:"Есть записи",noRecords:"Пока пусто",
+    geography:"ВАША ГЕОГРАФИЯ",myPlaces:"Мои места",addRecord:"Добавить запись",empty:"Атлас пока пуст. Добавьте первую запись.",personalArchive:"ЛИЧНЫЙ АРХИВ",
+    archiveHeadline:"Не только где вы были. Но и что запомнилось.",archiveText:"Добавляйте к странам, городам и отдельным местам заметки — впечатления, детали поездки и то, к чему захочется вернуться.",
+    archiveTip:"У каждого объекта может быть несколько заметок.",newRecord:"НОВАЯ ЗАПИСЬ",addPlace:"Добавить место",type:"Тип записи",status:"Статус",name:"Название",country:"Страна",region:"Регион / область",city:"Город",
+    findCity:"Найти город и регион",geoHint:"Поиск запускается только по нажатию.",visitDate:"Дата посещения",firstNote:"Первое впечатление (необязательно)",cancel:"Отмена",save:"Сохранить",
+    objectCard:"КАРТОЧКА ОБЪЕКТА",addNote:"＋ Добавить заметку",newNote:"Новая заметка",noteDate:"Дата заметки",footer:"ЛИЧНАЯ КАРТА ВАШИХ ПУТЕШЕСТВИЙ",
+    visited:"Посещено",wishlist:"Хочу посетить",none:"Не отмечено",countryType:"Страна",regionType:"Регион",cityType:"Город",placeType:"Место",
+    delete:"Удалить",emptyNotes:"Заметок пока нет.",chooseResult:"Выберите найденный вариант:",noResults:"Ничего не найдено. Проверьте написание или попробуйте другой запрос.",
+    searchError:"Не удалось выполнить поиск. Попробуйте позже.",enterCity:"Сначала введите название города в поле «Город».",enterName:"Укажите название записи.",
+    needCountry:"Укажите страну, чтобы связать запись с географией.",duplicate:"Такая запись уже есть в атласе.",saved:"Запись добавлена.",confirmDelete:"Удалить эту запись?",
+    exportDone:"Резервная копия подготовлена.",importConfirm:"Импорт заменит текущие данные атласа. Продолжить?",importDone:"Данные импортированы.",
+    mapNoCountry:"В атласе пока нет записей об этой стране. Добавить страну или город?",countryHas:"Объектов в атласе:"
+  },
+  en: {
+    eyebrow:"YOUR PERSONAL ATLAS",headline:"A world you have discovered.",subhead:"Cities, regions, places and personal impressions — on one map.",
+    countries:"Countries",cities:"Cities",regions:"Regions",notes:"Notes",mapTitle:"TRAVEL MAP",mapCaption:"Select a country to open its card",hasRecords:"Has records",noRecords:"Not yet",
+    geography:"YOUR GEOGRAPHY",myPlaces:"My places",addRecord:"Add a record",empty:"Your atlas is empty. Add your first record.",personalArchive:"PERSONAL ARCHIVE",
+    archiveHeadline:"Not only where you went, but what stayed with you.",archiveText:"Add notes to countries, cities and individual places — impressions, trip details and things worth remembering.",
+    archiveTip:"Every object can have multiple notes.",newRecord:"NEW RECORD",addPlace:"Add a place",type:"Record type",status:"Status",name:"Name",country:"Country",region:"Region / state",city:"City",
+    findCity:"Find city and region",geoHint:"Search starts only when you click.",visitDate:"Visit date",firstNote:"First impression (optional)",cancel:"Cancel",save:"Save",
+    objectCard:"OBJECT CARD",addNote:"＋ Add a note",newNote:"New note",noteDate:"Note date",footer:"A PERSONAL MAP OF YOUR TRAVELS",
+    visited:"Visited",wishlist:"Want to visit",none:"Not marked",countryType:"Country",regionType:"Region",cityType:"City",placeType:"Place",
+    delete:"Delete",emptyNotes:"No notes yet.",chooseResult:"Choose a search result:",noResults:"No results. Check the spelling or try another query.",
+    searchError:"Search failed. Please try again later.",enterCity:"Enter a city name in the City field first.",enterName:"Enter a record name.",
+    needCountry:"Enter a country to link this record to a location.",duplicate:"This record already exists in your atlas.",saved:"Record added.",confirmDelete:"Delete this record?",
+    exportDone:"Backup prepared.",importConfirm:"Import will replace the current atlas data. Continue?",importDone:"Data imported.",
+    mapNoCountry:"There are no records for this country yet. Add the country or a city?",countryHas:"Objects in atlas:"
+  }
+};
+const tr = key => words[language]?.[key] ?? words.ru[key] ?? key;
+function nameOf(entity) { return getDisplayName(entity.names, atlas.preferences?.nameDisplay || "auto", language) || "—"; }
+function norm(value) { return String(value || "").trim().toLocaleLowerCase().replace(/\s+/g," "); }
+function entities(type) { return atlas.entities.filter(x => !type || x.type === type); }
+function byId(id) { return atlas.entities.find(x => x.id === id); }
+function childrenOf(id) { return atlas.entities.filter(x => x.parentId === id); }
+function getAncestor(entity, type) {
+  let current = entity;
+  while (current) { if (current.type === type) return current; current = byId(current.parentId); }
+  return null;
+}
+function findChild(parentId, type, name, countryCode = null) {
+  return atlas.entities.find(x => x.type === type && x.parentId === parentId &&
+    (norm(nameOf(x)) === norm(name) || x.names.aliases?.some(a => norm(a) === norm(name))) &&
+    (!countryCode || !x.countryCode || x.countryCode === countryCode));
+}
+function ensureCountry(name, code) {
+  const found = atlas.entities.find(x => x.type === "country" &&
+    ((code && x.countryCode === code) || norm(nameOf(x)) === norm(name)));
+  if (found) return found;
+  const country = createEntity("country", { names:{local:name,international:name}, countryCode:code || null, status:"none" });
+  atlas.entities.push(country); return country;
+}
+function ensureRegion(country, name, code) {
+  if (!name) return null;
+  let found = findChild(country.id,"region",name,code);
+  if (!found) { found = createEntity("region",{names:{local:name,international:name},parentId:country.id,countryCode:code || country.countryCode}); atlas.entities.push(found); }
+  return found;
+}
+function ensureCity(parent, name, code, coordinates = null, names = null) {
+  if (!name) return null;
+  let found = findChild(parent.id,"city",name,code);
+  if (!found) { found = createEntity("city",{names:names || {local:name,international:name},parentId:parent.id,countryCode:code || parent.countryCode,coordinates}); atlas.entities.push(found); }
+  else if (coordinates && !found.coordinates) found.coordinates = coordinates;
+  return found;
+}
+function persist() { storage.save(atlas); render(); updateMapStyles(); }
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.querySelectorAll("[data-i18n]").forEach(el => { const key = el.dataset.i18n; el.textContent = tr(key); });
+  $("languageSelect").value = language;
+  $("entityType").options[0].text = language === "ru" ? "Страна" : "Country";
+  $("entityType").options[1].text = language === "ru" ? "Регион / область" : "Region / state";
+  $("entityType").options[2].text = language === "ru" ? "Город" : "City";
+  $("entityType").options[3].text = language === "ru" ? "Место / достопримечательность" : "Place / landmark";
+  $("entityStatus").options[0].text = tr("visited"); $("entityStatus").options[1].text = tr("wishlist"); $("entityStatus").options[2].text = tr("none");
+  render();
+}
+function render() {
+  const countries = entities("country").filter(c => atlas.entities.some(x => x.id === c.id || getAncestor(x,"country")?.id === c.id));
+  $("countryCount").textContent = new Set(countries.map(x=>x.id)).size;
+  $("cityCount").textContent = entities("city").length;
+  $("regionCount").textContent = entities("region").length;
+  $("noteCount").textContent = atlas.entities.reduce((n,x)=>n+x.notes.length,0);
+  const list = $("entityList");
+  if (!atlas.entities.length) { list.innerHTML = '<div class="empty-state">'+tr("empty")+'</div>'; return; }
+  const icons = {country:"◎",region:"⌁",city:"⌂",place:"✧"};
+  list.innerHTML = atlas.entities.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(e => {
+    const parent = byId(e.parentId);
+    const country = e.type === "country" ? null : getAncestor(e,"country");
+    const detail = [parent && nameOf(parent), country && nameOf(country), e.visitDates?.[0]].filter(Boolean).join(" · ");
+    return '<div class="entity-row" data-entity="'+e.id+'"><div class="entity-icon">'+icons[e.type]+'</div><div class="entity-main"><strong>'+escapeHtml(nameOf(e))+'</strong><small>'+escapeHtml(tr(e.type+"Type"))+(detail ? " · "+escapeHtml(detail) : "")+'</small></div><span class="status">'+escapeHtml(tr(e.status))+'</span></div>';
+  }).join("");
+  list.querySelectorAll("[data-entity]").forEach(row=>row.addEventListener("click",()=>openDetail(row.dataset.entity)));
+}
+function escapeHtml(value="") { return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function openEntityDialog(type="city", country=null) {
+  $("entityForm").reset(); $("geoResults").hidden = true; $("geoResults").innerHTML = ""; $("formError").textContent = "";
+  $("entityType").value = type; $("entityStatus").value = "visited";
+  $("countryName").value = country?.name || ""; $("countryName").dataset.code = country?.code || "";
+  $("entityName").value = ""; $("regionName").value = ""; $("cityName").value = "";
+  $("dialogTitle").textContent = tr(type+"Type") + (language==="ru" ? " — новая запись" : " — new record");
+  $("entityDialog").showModal(); $("entityName").focus();
+}
+function closeEntityDialog() { if ($("entityDialog").open) $("entityDialog").close("cancel"); $("entityForm").reset(); $("geoResults").hidden=true; }
+function saveEntity(event) {
+  event.preventDefault();
+  const type=$("entityType").value, name=$("entityName").value.trim();
+  const countryName=$("countryName").value.trim(), code=$("countryName").dataset.code || null;
+  const regionName=$("regionName").value.trim(), cityName=$("cityName").value.trim();
+  if (!name) { $("formError").textContent=tr("enterName"); $("entityName").focus(); return; }
+  if (type!=="country" && !countryName) { $("formError").textContent=tr("needCountry"); $("countryName").focus(); return; }
+  const country = type==="country" ? null : ensureCountry(countryName,code);
+  const region = country && regionName ? ensureRegion(country,regionName,code) : null;
+  let parent = region || country;
+  if (type==="city" && region) parent=region;
+  if (type==="place" && cityName) parent=ensureCity(parent,cityName,code);
+  if (type==="region" && country) parent=country;
+  if (type==="country") {
+    const duplicate=atlas.entities.find(x=>x.type==="country" && norm(nameOf(x))===norm(name));
+    if (duplicate) { $("formError").textContent=tr("duplicate"); return; }
+  } else if (type==="city" && findChild(parent.id,"city",name,code)) {
+    $("formError").textContent=tr("duplicate"); return;
+  } else if (type==="region" && findChild(country.id,"region",name,code)) {
+    $("formError").textContent=tr("duplicate"); return;
+  } else if (type==="place" && atlas.entities.some(x=>x.type==="place" && x.parentId===parent?.id && norm(nameOf(x))===norm(name))) {
+    $("formError").textContent=tr("duplicate"); return;
+  }
+  const entity=createEntity(type,{names:{local:name,international:name},parentId:parent?.id || null,countryCode:code || country?.countryCode || null,status:$("entityStatus").value,visitDate:$("visitDate").value || null});
+  atlas.entities.push(entity);
+  const note=$("noteText").value.trim(); if(note) addNote(atlas,entity.id,note,$("visitDate").value || null);
+  persist(); closeEntityDialog();
+}
+function openDetail(id) {
+  const entity=byId(id); if(!entity) return;
+  selectedEntityId=id;
+  $("detailTitle").textContent=nameOf(entity);
+  const country=getAncestor(entity,"country"), parent=byId(entity.parentId);
+  $("detailMeta").textContent=[tr(entity.type+"Type"),parent&&nameOf(parent),country&&nameOf(country),tr(entity.status)].filter(Boolean).join(" · ");
+  renderNotes(); $("noteForm").hidden=true; $("detailDialog").showModal();
+}
+function renderNotes() {
+  const entity=byId(selectedEntityId); if(!entity) return;
+  const list=$("notesList");
+  if(!entity.notes.length){list.innerHTML='<div class="empty-state">'+tr("emptyNotes")+'</div>';return;}
+  list.innerHTML=entity.notes.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(n=>'<article class="note-card"><p>'+escapeHtml(n.text)+'</p><small>'+escapeHtml(n.eventDate || new Date(n.createdAt).toLocaleDateString(language==="ru"?"ru-RU":"en-GB"))+' · <button type="button" class="inline-delete" data-note-delete="'+n.id+'">'+tr("delete")+'</button></small></article>').join("");
+  list.querySelectorAll("[data-note-delete]").forEach(btn=>btn.addEventListener("click",()=>{removeNote(atlas,selectedEntityId,btn.dataset.noteDelete);persist();renderNotes();}));
+}
+function closeTopDialog(dialog) { if(dialog.open) dialog.close("cancel"); }
+function initMap() {
+  if (!window.L) { $("map").textContent="Не удалось загрузить карту."; return; }
+  map=L.map("map",{worldCopyJump:true,minZoom:2,scrollWheelZoom:false}).setView([25,10],2);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap contributors © CARTO",subdomains:"abcd",maxZoom:19}).addTo(map);
+  countryLayer=L.geoJSON(null,{style:feature=>countryStyle(feature),onEachFeature:(feature,layer)=>layer.on("click",()=>countryClicked(feature))}).addTo(map);
+  cityLayer=L.layerGroup().addTo(map);
+  fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson").then(r=>{if(!r.ok)throw new Error();return r.json();}).then(data=>{countryLayer.addData(data);updateMapStyles();}).catch(()=>{$("map").insertAdjacentHTML("beforeend",'<div class="map-load-error">Не удалось загрузить границы стран. Проверьте подключение.</div>');});
+  updateCityMarkers();
+}
+function featureName(feature){const p=feature.properties||{};return p.ADMIN||p.name||p.NAME||"";}
+function countryStyle(feature) {
+  const found=atlas.entities.some(x=>x.type==="country" && norm(nameOf(x))===norm(featureName(feature)));
+  return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
+}
+function updateMapStyles(){if(countryLayer)countryLayer.setStyle(countryStyle);updateCityMarkers();}
+function updateCityMarkers(){
+  if(!cityLayer)return;cityLayer.clearLayers();
+  entities("city").filter(x=>x.coordinates).forEach(city=>L.circleMarker([city.coordinates.lat,city.coordinates.lon],{radius:5,color:"#fff",weight:1.5,fillColor:"#385b4c",fillOpacity:1}).bindTooltip(nameOf(city)).addTo(cityLayer));
+}
+function countryClicked(feature) {
+  const name=featureName(feature), existing=atlas.entities.find(x=>x.type==="country" && norm(nameOf(x))===norm(name));
+  if(existing){openDetail(existing.id);return;}
+  if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code:null});$("entityName").value=name;}
+}
+$("addBtn").addEventListener("click",()=>openEntityDialog("city"));
+$("closeEntityDialog").addEventListener("click",closeEntityDialog);
+$("cancelEntityDialog").addEventListener("click",closeEntityDialog);
+$("entityDialog").addEventListener("cancel",()=>{$("entityForm").reset();$("geoResults").hidden=true;});
+$("entityDialog").addEventListener("click",e=>{if(e.target===$("entityDialog"))closeEntityDialog();});
+$("entityForm").addEventListener("submit",saveEntity);
+$("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));
+$("detailDialog").addEventListener("cancel",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
+$("detailDialog").addEventListener("click",e=>{if(e.target===$("detailDialog"))closeTopDialog($("detailDialog"));});
+$("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newNoteText").focus();});
+$("cancelNoteBtn").addEventListener("click",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
+$("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("newNoteText").value.trim();if(!text||!selectedEntityId)return;addNote(atlas,selectedEntityId,text,$("newNoteDate").value||null);persist();renderNotes();$("noteForm").reset();$("noteForm").hidden=true;});
+$("geoSearchBtn").addEventListener("click",async()=>{
+  const query=$("cityName").value.trim(), code=$("countryName").dataset.code || "";
+  if(query.length<2){$("formError").textContent=tr("enterCity");return;}
+  $("formError").textContent="";$("geoResults").hidden=false;$("geoResults").textContent=language==="ru"?"Ищем варианты…":"Searching…";
+  try{
+    const results=await geo.searchCity({query,countryCode:code});
+    const box=$("geoResults");box.innerHTML="";
+    if(!results.length){box.textContent=tr("noResults");return;}
+    const heading=document.createElement("p");heading.className="hint";heading.textContent=tr("chooseResult");box.append(heading);
+    results.forEach(result=>{
+      const btn=document.createElement("button");btn.type="button";btn.className="geo-result";
+      const title=result.city || result.names.local || result.displayName;
+      btn.textContent=title;
+      const small=document.createElement("small");small.textContent=[result.region,result.country,result.displayName].filter(Boolean).join(" · ");btn.append(small);
+      btn.addEventListener("click",()=>{
+        $("cityName").value=result.city || result.names.local;
+        $("regionName").value=result.region || "";
+        $("countryName").value=result.country || $("countryName").value;
+        $("countryName").dataset.code=result.countryCode || code;
+        $("geoResults").hidden=true;
+        const chosen=toCityEntityFields(result);
+        $("cityName").dataset.geo=JSON.stringify({coordinates:chosen.coordinates,names:chosen.names,provider:chosen.source});
+      });
+      box.append(btn);
+    });
+  }catch(error){$("geoResults").textContent=error.message || tr("searchError");}
+});
+$("languageSelect").addEventListener("change",e=>{language=getLanguage(e.target.value);atlas.preferences.interfaceLanguage=language;storage.save(atlas);applyLanguage();});
+$("exportBtn").addEventListener("click",()=>{
+  const blob=new Blob([exportAtlas(atlas)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="my-atlas-backup-v04.json";a.click();URL.revokeObjectURL(url);
+});
+$("importBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try{if(!confirm(tr("importConfirm")))return;atlas=importAtlas(await file.text());atlas.preferences.interfaceLanguage=language;storage.save(atlas);render();updateMapStyles();alert(tr("importDone"));}
+  catch(error){alert((language==="ru"?"Не удалось импортировать файл: ":"Import failed: ")+error.message);}
+  finally{e.target.value="";}
+});
+applyLanguage();initMap();
