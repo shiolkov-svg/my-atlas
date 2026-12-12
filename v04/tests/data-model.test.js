@@ -67,3 +67,32 @@ test("localization and geographic names are independent", () => {
   assert.equal(getDisplayName({ local: "Самара", international: "Samara" }, "auto", "ru"), "Самара");
   assert.equal(getDisplayName({ local: "Самара", international: "Samara" }, "auto", "en"), "Samara");
 });
+
+test("validation enforces the geographic parent hierarchy", () => {
+  const atlas = emptyAtlas();
+  const country = createEntity("country", { name: "Estonia" });
+  const city = createEntity("city", { name: "Tallinn", parentId: country.id });
+  atlas.entities.push(country, city);
+  assert.doesNotThrow(() => validateAtlas(atlas));
+  const invalid = emptyAtlas();
+  const region = createEntity("region", { name: "Harju" });
+  invalid.entities.push(region);
+  assert.throws(() => validateAtlas(invalid), /must have a parent/);
+});
+
+test("validation rejects circular parent relationships", () => {
+  const atlas = emptyAtlas();
+  const country = createEntity("country", { name: "Estonia" });
+  const city = createEntity("city", { name: "Tallinn", parentId: country.id });
+  country.parentId = city.id;
+  atlas.entities.push(country, city);
+  assert.throws(() => validateAtlas(atlas), /Circular parent/);
+});
+
+test("legacy non-ISO country labels are not treated as country codes", () => {
+  const atlas = migrateV3ToV4({ version: 3, places: [{
+    name: "Paris", country: "France", countryCode: "France", type: "place"
+  }] });
+  const country = atlas.entities.find(x => x.type === "country");
+  assert.equal(country.countryCode, null);
+});
