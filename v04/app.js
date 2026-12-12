@@ -93,7 +93,7 @@ function applyLanguage() {
   render();
 }
 function render() {
-  const countries = entities("country").filter(c => atlas.entities.some(x => x.id === c.id || getAncestor(x,"country")?.id === c.id));
+  const countries = entities("country").filter(c => atlas.entities.some(x => x.id !== c.id && getAncestor(x,"country")?.id === c.id && x.status === "visited"));
   $("countryCount").textContent = new Set(countries.map(x=>x.id)).size;
   $("cityCount").textContent = entities("city").length;
   $("regionCount").textContent = entities("region").length;
@@ -175,7 +175,8 @@ function initMap() {
 }
 function featureName(feature){const p=feature.properties||{};return p.ADMIN||p.name||p.NAME||"";}
 function countryStyle(feature) {
-  const found=atlas.entities.some(x=>x.type==="country" && norm(nameOf(x))===norm(featureName(feature)));
+  const found=atlas.entities.some(x=>x.type==="country" && norm(nameOf(x))===norm(featureName(feature)) &&
+    atlas.entities.some(child=>child.id!==x.id && getAncestor(child,"country")?.id===x.id && child.status==="visited"));
   return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
 }
 function updateMapStyles(){if(countryLayer)countryLayer.setStyle(countryStyle);updateCityMarkers();}
