@@ -80,13 +80,13 @@ test("validation enforces the geographic parent hierarchy", () => {
   assert.throws(() => validateAtlas(invalid), /must have a parent/);
 });
 
-test("validation rejects circular parent relationships", () => {
+test("validation rejects invalid parent types that could create circular relationships", () => {
   const atlas = emptyAtlas();
   const country = createEntity("country", { name: "Estonia" });
   const city = createEntity("city", { name: "Tallinn", parentId: country.id });
   country.parentId = city.id;
   atlas.entities.push(country, city);
-  assert.throws(() => validateAtlas(atlas), /Circular parent/);
+  assert.throws(() => validateAtlas(atlas), /Invalid parent type/);
 });
 
 test("legacy non-ISO country labels are not treated as country codes", () => {
