@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f7f5" />
+  <meta name="description" content="MY ATLAS — личный атлас путешествий." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>MY ATLAS</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="MY ATLAS — главная"><span class="brand-mark">M</span><span>MY ATLAS</span></a>
+    <div class="top-actions">
+      <button class="icon-btn" id="locateBtn" title="Определить местоположение" aria-label="Определить местоположение">⌖</button>
+      <button class="avatar" id="dataBtn" title="Импорт и экспорт">↥</button>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">ВАШ ЛИЧНЫЙ АТЛАС</p>
+        <h1>Мир, который<br class="mobile-break"> вы открыли.</h1>
+        <p class="subhead">Отмечайте страны, города и места, где уже побывали.</p>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><strong id="countryCount">0</strong><span>стран</span></div>
+        <div class="stat"><strong id="placeCount">0</strong><span>мест</span></div>
+        <div class="stat"><strong id="regionCount">0</strong><span>регионов</span></div>
+      </div>
+    </section>
+    <section class="map-wrap">
+      <div class="map-toolbar">
+        <div class="map-label"><span class="live-dot"></span> КАРТА ПУТЕШЕСТВИЙ</div>
+        <div class="map-legend"><span><i class="legend-visited"></i> Посещено</span><span><i class="legend-unvisited"></i> Не посещено</span></div>
+      </div>
+      <div id="map" role="application" aria-label="Интерактивная карта мира"></div>
+      <div class="map-hint">Нажмите на страну, чтобы отметить её посещённой</div>
+    </section>
+    <section class="bottom-grid">
+      <div class="panel places-panel">
+        <div class="panel-heading"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2>Мои места</h2></div><button class="primary-btn" id="addPlaceBtn">＋ Добавить место</button></div>
+        <div id="placesList" class="places-list"><div class="empty-state">Пока здесь пусто.<br>Добавьте первое место или выберите страну на карте.</div></div>
+      </div>
+      <aside class="panel note-panel">
+        <p class="eyebrow">КАК ЭТО РАБОТАЕТ</p>
+        <h2>Ваши открытия —<br>на одной карте.</h2>
+        <p>MY ATLAS сохраняет ваши путешествия на этом устройстве. Данные можно в любой момент экспортировать и перенести.</p>
+        <button class="text-btn" id="exportBtn">Экспортировать данные <span>↗</span></button>
+      </aside>
+    </section>
+  </main>
+  <dialog id="placeDialog" class="dialog">
+    <form method="dialog" id="placeForm">
+      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2>Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
+      <label>Название места<input id="placeName" required maxlength="100" placeholder="Например, Старый город" /></label>
+      <label>Страна<input id="placeCountry" maxlength="100" placeholder="Страна" /></label>
+      <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Регион" /></label><label>Город<input id="placeCity" maxlength="100" placeholder="Город" /></label></div>
+      <div class="form-row"><label>Дата посещения<input id="placeDate" type="date" /></label><label>Тип<select id="placeType"><option value="place">Место</option><option value="city">Город</option><option value="region">Регион</option></select></label></div>
+      <label>Заметка<textarea id="placeNote" rows="3" maxlength="1000" placeholder="Что запомнилось?"></textarea></label>
+      <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button class="primary-btn" id="savePlaceBtn" value="default">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="countryDialog" class="dialog country-dialog"><form method="dialog"><div class="dialog-head"><div><p class="eyebrow">СТРАНА НА КАРТЕ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div><p class="country-status" id="countryStatus"></p><div class="dialog-actions"><button class="secondary-btn" value="cancel">Закрыть</button><button class="primary-btn" id="toggleCountryBtn" value="default">Отметить посещённой</button></div></form></dialog>
+  <input type="file" id="importFile" accept="application/json,.json" hidden />
+  <footer>MY ATLAS <span>ЛИЧНАЯ КАРТА ВАШИХ ПУТЕШЕСТВИЙ</span></footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
