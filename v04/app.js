@@ -111,7 +111,7 @@ function render() {
 }
 function escapeHtml(value="") { return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function openEntityDialog(type="city", country=null) {
-  $("entityForm").reset(); $("geoResults").hidden = true; $("geoResults").innerHTML = ""; $("formError").textContent = "";
+  $("entityForm").reset(); $("cityName").dataset.geo = ""; $("geoResults").hidden = true; $("geoResults").innerHTML = ""; $("formError").textContent = "";
   $("entityType").value = type; $("entityStatus").value = "visited";
   $("countryName").value = country?.name || ""; $("countryName").dataset.code = country?.code || "";
   $("entityName").value = ""; $("regionName").value = ""; $("cityName").value = "";
@@ -129,8 +129,9 @@ function saveEntity(event) {
   const country = type==="country" ? null : ensureCountry(countryName,code);
   const region = country && regionName ? ensureRegion(country,regionName,code) : null;
   let parent = region || country;
+  const geoData = (() => { try { return JSON.parse($("cityName").dataset.geo || "null"); } catch { return null; } })();
   if (type==="city" && region) parent=region;
-  if (type==="place" && cityName) parent=ensureCity(parent,cityName,code);
+  if (type==="place" && cityName) parent=ensureCity(parent,cityName,code,geoData?.coordinates || null,geoData?.names || null);
   if (type==="region" && country) parent=country;
   if (type==="country") {
     const duplicate=atlas.entities.find(x=>x.type==="country" && norm(nameOf(x))===norm(name));
@@ -142,7 +143,7 @@ function saveEntity(event) {
   } else if (type==="place" && atlas.entities.some(x=>x.type==="place" && x.parentId===parent?.id && norm(nameOf(x))===norm(name))) {
     $("formError").textContent=tr("duplicate"); return;
   }
-  const entity=createEntity(type,{names:{local:name,international:name},parentId:parent?.id || null,countryCode:code || country?.countryCode || null,status:$("entityStatus").value,visitDate:$("visitDate").value || null});
+  const entity=createEntity(type,{names:type==="city" && geoData?.names ? geoData.names : {local:name,international:name},parentId:parent?.id || null,countryCode:code || country?.countryCode || null,coordinates:type==="city" ? geoData?.coordinates || null : null,status:$("entityStatus").value,visitDate:$("visitDate").value || null});
   atlas.entities.push(entity);
   const note=$("noteText").value.trim(); if(note) addNote(atlas,entity.id,note,$("visitDate").value || null);
   persist(); closeEntityDialog();
