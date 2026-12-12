@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f3">
+  <meta name="description" content="MY ATLAS — личный атлас путешествий и впечатлений.">
+  <title>MY ATLAS · Мой атлас</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">M</span><span>MY ATLAS</span></a>
+    <div class="top-actions">
+      <label class="language-switch" for="languageSelect"><span>Язык</span>
+        <select id="languageSelect" aria-label="Язык интерфейса"><option value="ru">RU</option><option value="en">EN</option></select>
+      </label>
+      <button class="icon-btn" id="exportBtn" title="Экспорт резервной копии" aria-label="Экспорт">↥</button>
+      <button class="icon-btn" id="importBtn" title="Импорт резервной копии" aria-label="Импорт">↧</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="eyebrow" data-i18n="eyebrow">ВАШ ЛИЧНЫЙ АТЛАС</p>
+        <h1 data-i18n="headline">Мир, который вы открыли.</h1>
+        <p class="subhead" data-i18n="subhead">Города, регионы, места и личные впечатления — на одной карте.</p>
+      </div>
+      <div class="stats">
+        <div><strong id="countryCount">0</strong><span data-i18n="countries">Стран</span></div>
+        <div><strong id="cityCount">0</strong><span data-i18n="cities">Городов</span></div>
+        <div><strong id="regionCount">0</strong><span data-i18n="regions">Регионов</span></div>
+        <div><strong id="noteCount">0</strong><span data-i18n="notes">Заметок</span></div>
+      </div>
+    </section>
+
+    <section class="map-panel">
+      <div class="map-head">
+        <div><span class="live-dot"></span><span data-i18n="mapTitle">КАРТА ПУТЕШЕСТВИЙ</span></div>
+        <span class="map-caption" data-i18n="mapCaption">Нажмите на страну, чтобы открыть её карточку</span>
+      </div>
+      <div id="map" role="application" aria-label="Интерактивная карта мира"></div>
+      <div class="map-foot"><span><i class="dot visited-dot"></i><span data-i18n="hasRecords">Есть записи</span></span><span><i class="dot empty-dot"></i><span data-i18n="noRecords">Пока пусто</span></span></div>
+    </section>
+
+    <section class="content-grid">
+      <div class="panel">
+        <div class="panel-title">
+          <div><p class="eyebrow" data-i18n="geography">ВАША ГЕОГРАФИЯ</p><h2 data-i18n="myPlaces">Мои места</h2></div>
+          <button class="primary-btn" id="addBtn"><span>＋</span><span data-i18n="addRecord">Добавить запись</span></button>
+        </div>
+        <div id="entityList" class="entity-list"><div class="empty-state" data-i18n="empty">Атлас пока пуст. Добавьте первую запись.</div></div>
+      </div>
+      <aside class="panel archive-panel">
+        <p class="eyebrow" data-i18n="personalArchive">ЛИЧНЫЙ АРХИВ</p>
+        <h2 data-i18n="archiveHeadline">Не только где вы были. Но и что запомнилось.</h2>
+        <p data-i18n="archiveText">Добавляйте к странам, городам и отдельным местам заметки — впечатления, детали поездки и то, к чему захочется вернуться.</p>
+        <div class="archive-tip"><span>✎</span><span data-i18n="archiveTip">У каждого объекта может быть несколько заметок.</span></div>
+      </aside>
+    </section>
+  </main>
+
+  <dialog id="entityDialog" class="dialog">
+    <form id="entityForm" novalidate>
+      <div class="dialog-head">
+        <div><p class="eyebrow" data-i18n="newRecord">НОВАЯ ЗАПИСЬ</p><h2 id="dialogTitle" data-i18n="addPlace">Добавить место</h2></div>
+        <button type="button" class="close-btn" id="closeEntityDialog" aria-label="Закрыть">×</button>
+      </div>
+      <div class="field-grid">
+        <label><span data-i18n="type">Тип записи</span><select id="entityType"><option value="country">Страна</option><option value="region">Регион / область</option><option value="city" selected>Город</option><option value="place">Место / достопримечательность</option></select></label>
+        <label><span data-i18n="status">Статус</span><select id="entityStatus"><option value="visited">Посещено</option><option value="wishlist">Хочу посетить</option><option value="none">Не отмечено</option></select></label>
+      </div>
+      <label><span data-i18n="name">Название</span><input id="entityName" required maxlength="140" placeholder="Например, Самара" autocomplete="off"></label>
+      <div class="field-grid">
+        <label><span data-i18n="country">Страна</span><input id="countryName" maxlength="120" placeholder="Страна"></label>
+        <label><span data-i18n="region">Регион / область</span><input id="regionName" maxlength="120" placeholder="Регион"></label>
+      </div>
+      <label><span data-i18n="city">Город</span><input id="cityName" maxlength="120" placeholder="Город"></label>
+      <div class="search-row">
+        <button type="button" class="secondary-btn" id="geoSearchBtn" data-i18n="findCity">Найти город и регион</button>
+        <span class="hint" data-i18n="geoHint">Поиск запускается только по нажатию.</span>
+      </div>
+      <div id="geoResults" class="geo-results" hidden></div>
+      <label><span data-i18n="visitDate">Дата посещения</span><input id="visitDate" type="date"></label>
+      <label><span data-i18n="firstNote">Первое впечатление (необязательно)</span><textarea id="noteText" rows="3" maxlength="5000" placeholder="Что запомнилось, понравилось или удивило?"></textarea></label>
+      <p class="form-error" id="formError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" id="cancelEntityDialog" data-i18n="cancel">Отмена</button>
+        <button type="submit" class="primary-btn" data-i18n="save">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog" class="dialog detail-dialog">
+    <div class="dialog-head"><div><p class="eyebrow" data-i18n="objectCard">КАРТОЧКА ОБЪЕКТА</p><h2 id="detailTitle"></h2></div><button type="button" class="close-btn" id="closeDetailDialog" aria-label="Закрыть">×</button></div>
+    <p id="detailMeta" class="detail-meta"></p>
+    <div class="notes-heading"><h3 data-i18n="notes">Заметки</h3><button type="button" class="secondary-btn" id="addNoteBtn" data-i18n="addNote">＋ Добавить заметку</button></div>
+    <div id="notesList" class="notes-list"></div>
+    <form id="noteForm" class="note-form" hidden>
+      <label><span data-i18n="newNote">Новая заметка</span><textarea id="newNoteText" rows="4" maxlength="5000" required placeholder="Ваше впечатление..."></textarea></label>
+      <label><span data-i18n="noteDate">Дата заметки</span><input id="newNoteDate" type="date"></label>
+      <div class="dialog-actions"><button type="button" class="secondary-btn" id="cancelNoteBtn" data-i18n="cancel">Отмена</button><button type="submit" class="primary-btn" data-i18n="save">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <footer>MY ATLAS <span data-i18n="footer">ЛИЧНАЯ КАРТА ВАШИХ ПУТЕШЕСТВИЙ</span></footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
