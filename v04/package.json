@@ -1,0 +1,8 @@
+{
+  "name": "my-atlas-v04-foundation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
