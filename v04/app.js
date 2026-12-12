@@ -167,7 +167,7 @@ function closeTopDialog(dialog) { if(dialog.open) dialog.close("cancel"); }
 function initMap() {
   if (!window.L) { $("map").textContent="Не удалось загрузить карту."; return; }
   map=L.map("map",{worldCopyJump:true,minZoom:2,scrollWheelZoom:false}).setView([25,10],2);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap contributors © CARTO",subdomains:"abcd",maxZoom:19}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19}).addTo(map);
   countryLayer=L.geoJSON(null,{style:feature=>countryStyle(feature),onEachFeature:(feature,layer)=>layer.on("click",()=>countryClicked(feature))}).addTo(map);
   cityLayer=L.layerGroup().addTo(map);
   fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson").then(r=>{if(!r.ok)throw new Error();return r.json();}).then(data=>{countryLayer.addData(data);updateMapStyles();}).catch(()=>{$("map").insertAdjacentHTML("beforeend",'<div class="map-load-error">Не удалось загрузить границы стран. Проверьте подключение.</div>');});
