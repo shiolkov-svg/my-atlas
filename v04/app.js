@@ -10,6 +10,7 @@ let atlas = storage.load();
 let language = getLanguage(atlas.preferences?.interfaceLanguage || "ru");
 let selectedEntityId = null;
 let selectedCountryOnMap = null;
+let pendingDuplicate = null;
 let map, countryLayer, cityLayer;
 
 const words = {
@@ -110,43 +111,141 @@ function render() {
   list.querySelectorAll("[data-entity]").forEach(row=>row.addEventListener("click",()=>openDetail(row.dataset.entity)));
 }
 function escapeHtml(value="") { return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function updateRequiredFields() {
+  const type = $("entityType").value;
+  const countryRequired = type !== "country";
+  $("countryName").required = countryRequired;
+  $("countryLabel").classList.toggle("required-field", countryRequired);
+  $("countryLabel").hidden = !countryRequired;
+  $("regionLabel").hidden = type === "country" || type === "region";
+  $("entityName").required = true;
+}
 function openEntityDialog(type="city", country=null) {
-  $("entityForm").reset(); $("cityName").dataset.geo = ""; $("geoResults").hidden = true; $("geoResults").innerHTML = ""; $("formError").textContent = "";
-  $("entityType").value = type; $("entityStatus").value = "visited";
+  $("entityForm").reset(); $("cityName").dataset.geo = ""; $("geoResults").hidden = true; $("geoResults").innerHTML = ""; $("formError").textContent = ""; $("duplicatePanel").hidden = true; pendingDuplicate = null;
+  $("entityType").value = type; $("entityStatus").value = "visited"; updateRequiredFields();
   $("countryName").value = country?.name || ""; $("countryName").dataset.code = country?.code || "";
   $("entityName").value = ""; $("regionName").value = ""; $("cityName").value = "";
   $("dialogTitle").textContent = tr(type+"Type") + (language==="ru" ? " — новая запись" : " — new record");
   $("entityDialog").showModal(); $("entityName").focus();
 }
-function closeEntityDialog() { if ($("entityDialog").open) $("entityDialog").close("cancel"); $("entityForm").reset(); $("geoResults").hidden=true; }
+function closeEntityDialog() { if ($("entityDialog").open) $("entityDialog").close("cancel"); $("entityForm").reset(); $("geoResults").hidden=true; $("duplicatePanel").hidden=true; pendingDuplicate=null; }
+function namesMatch(entity, value) {
+  const target = norm(value);
+  if (!target) return false;
+  const names = entity.names || {};
+  return [names.local, names.international, ...(names.aliases || []), nameOf(entity)]
+    .some(candidate => norm(candidate) === target);
+}
+function countryOf(entity) {
+  return entity?.type === "country" ? entity : getAncestor(entity, "country");
+}
+function findExistingEntity(type, values, country, parent) {
+  const candidates = (Array.isArray(values) ? values : [values]).filter(Boolean);
+  return atlas.entities.find(entity => {
+    if (entity.type !== type || !candidates.some(value => namesMatch(entity, value))) return false;
+    if (type === "country") return true;
+    if (type === "place") return entity.parentId === parent?.id;
+    return countryOf(entity)?.id === country?.id;
+  }) || null;
+}
+function showDuplicate(entity, details) {
+  pendingDuplicate = { entity, ...details };
+  $("duplicateTitle").textContent = nameOf(entity);
+  $("duplicateMeta").textContent = [
+    tr(entity.type + "Type"),
+    countryOf(entity) && nameOf(countryOf(entity)),
+    byId(entity.parentId) && nameOf(byId(entity.parentId))
+  ].filter(Boolean).join(" · ");
+  $("duplicatePanel").hidden = false;
+  $("formError").textContent = "";
+}
+function mergeEntityNames(entity, selectedNames, fallbackName) {
+  const current = entity.names || { local: "", international: "", aliases: [] };
+  const incoming = selectedNames || {};
+  const aliases = new Set([...(current.aliases || []), ...(incoming.aliases || [])].filter(Boolean));
+  if (incoming.local && incoming.local !== current.local) aliases.add(incoming.local);
+  if (incoming.international && incoming.international !== current.international) aliases.add(incoming.international);
+  const local = current.local || incoming.local || fallbackName;
+  entity.names = {
+    local,
+    international: current.international || incoming.international || "",
+    aliases: [...aliases].filter(x => x !== local)
+  };
+}
+function applyDuplicateUpdate() {
+  if (!pendingDuplicate) return;
+  const { entity, type, name, country, regionName, cityName, code, geoData, status, visitDate, note } = pendingDuplicate;
+  if (type === "region" && country) entity.parentId = country.id;
+  if (type === "city" && country && regionName) {
+    const region = ensureRegion(country, regionName, code);
+    entity.parentId = region.id;
+  }
+  if (type === "place" && country && cityName) {
+    const region = regionName ? ensureRegion(country, regionName, code) : null;
+    const city = ensureCity(region || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
+    entity.parentId = city?.id || (region || country).id;
+  }
+  mergeEntityNames(entity, type === "city" ? geoData?.names : null, name);
+  if (code && !entity.countryCode) entity.countryCode = code;
+  if (geoData?.coordinates) entity.coordinates = geoData.coordinates;
+  if (visitDate && !entity.visitDates.includes(visitDate)) entity.visitDates.push(visitDate);
+  entity.visitDates.sort();
+  if (entity.status === "none" && status !== "none") entity.status = status;
+  if (visitDate && entity.status === "none") entity.status = "visited";
+  entity.updatedAt = new Date().toISOString();
+  if (note && !entity.notes.some(item => norm(item.text) === norm(note))) addNote(atlas, entity.id, note, visitDate || null);
+  const id = entity.id;
+  pendingDuplicate = null;
+  $("duplicatePanel").hidden = true;
+  persist();
+  closeEntityDialog();
+  openDetail(id);
+}
 function saveEntity(event) {
   event.preventDefault();
-  const type=$("entityType").value, name=$("entityName").value.trim();
-  const countryName=$("countryName").value.trim(), code=$("countryName").dataset.code || null;
-  const regionName=$("regionName").value.trim(), cityName=type==="city" ? ( $("cityName").value.trim() || name ) : $("cityName").value.trim();
-  if (!name) { $("formError").textContent=tr("enterName"); $("entityName").focus(); return; }
-  if (type!=="country" && !countryName) { $("formError").textContent=tr("needCountry"); $("countryName").focus(); return; }
-  const country = type==="country" ? null : ensureCountry(countryName,code);
-  const region = country && regionName ? ensureRegion(country,regionName,code) : null;
-  let parent = region || country;
+  const type = $("entityType").value, name = $("entityName").value.trim();
+  const countryName = $("countryName").value.trim(), code = $("countryName").dataset.code || null;
+  const regionName = $("regionName").value.trim();
+  const cityName = type === "city" ? ($("cityName").value.trim() || name) : $("cityName").value.trim();
+  if (!name) { $("formError").textContent = tr("enterName"); $("entityName").focus(); return; }
+  if (type !== "country" && !countryName) { $("formError").textContent = tr("needCountry"); $("countryName").focus(); return; }
+
+  const country = type === "country" ? null : ensureCountry(countryName, code);
   const geoData = (() => { try { return JSON.parse($("cityName").dataset.geo || "null"); } catch { return null; } })();
-  if (type==="city" && region) parent=region;
-  if (type==="place" && cityName) parent=ensureCity(parent,cityName,code,geoData?.coordinates || null,geoData?.names || null);
-  if (type==="region" && country) parent=country;
-  if (type==="country") {
-    const duplicate=atlas.entities.find(x=>x.type==="country" && norm(nameOf(x))===norm(name));
-    if (duplicate) { $("formError").textContent=tr("duplicate"); return; }
-  } else if (type==="city" && findChild(parent.id,"city",name,code)) {
-    $("formError").textContent=tr("duplicate"); return;
-  } else if (type==="region" && findChild(country.id,"region",name,code)) {
-    $("formError").textContent=tr("duplicate"); return;
-  } else if (type==="place" && atlas.entities.some(x=>x.type==="place" && x.parentId===parent?.id && norm(nameOf(x))===norm(name))) {
-    $("formError").textContent=tr("duplicate"); return;
+  let parent = country;
+  if (type === "place" && cityName) {
+    const region = regionName ? ensureRegion(country, regionName, code) : null;
+    parent = ensureCity(region || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
   }
-  const entity=createEntity(type,{names:type==="city" && geoData?.names ? geoData.names : {local:name,international:name},parentId:parent?.id || null,countryCode:code || country?.countryCode || null,coordinates:type==="city" ? geoData?.coordinates || null : null,status:$("entityStatus").value,visitDate:$("visitDate").value || null});
+  const namesToMatch = [name, type === "city" ? cityName : null, geoData?.names?.local, geoData?.names?.international, ...(geoData?.names?.aliases || [])];
+  const duplicate = findExistingEntity(type, namesToMatch, country, parent);
+  if (duplicate) {
+    showDuplicate(duplicate, {
+      type, name, country, regionName, cityName, code, geoData,
+      status: $("entityStatus").value,
+      visitDate: $("visitDate").value || null,
+      note: $("noteText").value.trim()
+    });
+    return;
+  }
+
+  if (type === "region") parent = country;
+  if (type === "city") parent = regionName ? ensureRegion(country, regionName, code) : country;
+  const entity = createEntity(type, {
+    names: type === "city" && geoData?.names ? geoData.names : { local: name, international: name },
+    parentId: parent?.id || null,
+    countryCode: code || country?.countryCode || null,
+    coordinates: type === "city" ? geoData?.coordinates || null : null,
+    status: $("entityStatus").value,
+    visitDate: $("visitDate").value || null,
+    source: geoData?.provider || "manual"
+  });
   atlas.entities.push(entity);
-  const note=$("noteText").value.trim(); if(note) addNote(atlas,entity.id,note,$("visitDate").value || null);
-  persist(); closeEntityDialog();
+  const note = $("noteText").value.trim();
+  if (note) addNote(atlas, entity.id, note, $("visitDate").value || null);
+  $("duplicatePanel").hidden = true;
+  persist();
+  closeEntityDialog();
 }
 function openDetail(id) {
   const entity=byId(id); if(!entity) return;
@@ -240,4 +339,4 @@ $("importFile").addEventListener("change",async e=>{
   catch(error){alert((language==="ru"?"Не удалось импортировать файл: ":"Import failed: ")+error.message);}
   finally{e.target.value="";}
 });
-applyLanguage();initMap();
+applyLanguage();updateRequiredFields();initMap();
