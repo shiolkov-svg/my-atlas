@@ -1,15 +1,13 @@
 /**
  * MY ATLAS 0.4 — explicit geocoding adapter.
- *
- * Search is user-triggered only. This module deliberately has no autocomplete.
- * Provider can be replaced without changing the app's data model or UI.
+ * Search is user-triggered only. No autocomplete.
  */
 const DEFAULT_ENDPOINT = "https://nominatim.openstreetmap.org";
 const CACHE_KEY = "my-atlas-geocode-cache-v1";
 const MIN_INTERVAL_MS = 1100;
-
 const memoryCache = new Map();
 let lastRequestAt = 0;
+let requestQueue = Promise.resolve();
 
 function normalize(value) {
   return String(value || "").trim().toLocaleLowerCase();
@@ -19,10 +17,7 @@ function readCache(key) {
   if (memoryCache.has(key)) return memoryCache.get(key);
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
-    if (saved[key]) {
-      memoryCache.set(key, saved[key]);
-      return saved[key];
-    }
+    if (saved[key]) { memoryCache.set(key, saved[key]); return saved[key]; }
   } catch { /* storage may be unavailable */ }
   return null;
 }
@@ -32,15 +27,19 @@ function writeCache(key, value) {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
     saved[key] = value;
-    const entries = Object.entries(saved).slice(-250);
-    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
-  } catch { /* cache is an optimization, not a requirement */ }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-250))));
+  } catch { /* cache is optional */ }
 }
 
-async function waitForRateLimit() {
-  const wait = Math.max(0, MIN_INTERVAL_MS - (Date.now() - lastRequestAt));
-  if (wait) await new Promise(resolve => setTimeout(resolve, wait));
-  lastRequestAt = Date.now();
+/** Serialize requests even when a user clicks Search repeatedly. */
+function waitForRateLimit() {
+  const turn = requestQueue.then(async () => {
+    const wait = Math.max(0, MIN_INTERVAL_MS - (Date.now() - lastRequestAt));
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    lastRequestAt = Date.now();
+  });
+  requestQueue = turn.catch(() => {});
+  return turn;
 }
 
 function firstAddress(address, keys) {
@@ -52,7 +51,6 @@ function mapResult(item) {
   const a = item.address || {};
   const city = firstAddress(a, ["city", "town", "village", "municipality", "hamlet", "city_district"]);
   const region = firstAddress(a, ["state", "province", "region", "county", "state_district"]);
-  const country = a.country || "";
   const names = item.namedetails || {};
   return {
     provider: "nominatim",
@@ -63,14 +61,10 @@ function mapResult(item) {
       international: names["name:en"] || names.int_name || "",
       aliases: [names["name:ru"], names["name:en"], names.alt_name].filter(Boolean)
     },
-    country,
+    country: a.country || "",
     countryCode: a.country_code ? a.country_code.toUpperCase() : null,
-    region,
-    city,
-    coordinates: {
-      lat: Number(item.lat),
-      lon: Number(item.lon)
-    },
+    region, city,
+    coordinates: { lat: Number(item.lat), lon: Number(item.lon) },
     category: item.type || item.class || "",
     importance: Number(item.importance || 0)
   };
@@ -104,22 +98,19 @@ export function createNominatimProvider({
       url.searchParams.set("namedetails", "1");
       url.searchParams.set("limit", "8");
       url.searchParams.set("accept-language", language);
-      if (/^[a-z]{2}$/i.test(countryCode)) {
-        url.searchParams.set("countrycodes", countryCode.toLowerCase());
-      }
+      if (/^[a-z]{2}$/i.test(countryCode)) url.searchParams.set("countrycodes", countryCode.toLowerCase());
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      const abortFromCaller = () => controller.abort();
       if (signal) {
         if (signal.aborted) controller.abort();
-        else signal.addEventListener("abort", () => controller.abort(), { once: true });
+        else signal.addEventListener("abort", abortFromCaller, { once: true });
       }
       try {
         const response = await fetchImpl(url.toString(), {
-          method: "GET",
-          headers: { Accept: "application/json" },
-          signal: controller.signal,
-          credentials: "omit"
+          method: "GET", headers: { Accept: "application/json" },
+          signal: controller.signal, credentials: "omit"
         });
         if (!response.ok) {
           if (response.status === 429) throw new Error("Сервис поиска просит подождать. Попробуйте позже.");
@@ -133,21 +124,20 @@ export function createNominatimProvider({
         return results;
       } finally {
         clearTimeout(timeout);
+        signal?.removeEventListener("abort", abortFromCaller);
       }
     }
   };
 }
 
-/** User confirms a result; caller can then create/update a city entity. */
+/** Map a selected, user-confirmed result to city entity fields. */
 export function toCityEntityFields(result, parentCountryId = null) {
-  if (!result || !result.coordinates ||
+  if (!result?.coordinates ||
       !Number.isFinite(result.coordinates.lat) || !Number.isFinite(result.coordinates.lon)) {
     throw new Error("Invalid geocoding result");
   }
   return {
-    type: "city",
-    parentId: parentCountryId,
-    names: result.names,
+    type: "city", parentId: parentCountryId, names: result.names,
     countryCode: result.countryCode,
     coordinates: { lat: result.coordinates.lat, lon: result.coordinates.lon },
     source: result.provider
