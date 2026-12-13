@@ -92,8 +92,8 @@ export function createNominatimProvider({
 
       await waitForRateLimit();
       const url = new URL(base + "/search");
-      if (featureType === "state") url.searchParams.set("state", q);
-      else url.searchParams.set("q", q);
+      url.searchParams.set("q", q);
+      if (featureType) url.searchParams.set("featureType", featureType);
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
