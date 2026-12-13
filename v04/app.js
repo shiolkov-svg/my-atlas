@@ -298,7 +298,7 @@ function countryStyle(feature) {
     const hasVisitedChild=atlas.entities.some(child=>child.id!==country.id && getAncestor(child,"country")?.id===country.id && child.status==="visited");
     return country.status==="visited" || hasVisitedChild || matchesName && (country.status==="visited" || hasVisitedChild) || matchesCode && (country.status==="visited" || hasVisitedChild);
   });
-  return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
+  return {color:"#c8cfca",weight:.8,fillColor:found?"#668a78":"#f0f1ee",fillOpacity:1};
 }
 function updateMapStyles(){if(countryLayer)countryLayer.setStyle(countryStyle);updateCityMarkers();}
 function updateCityMarkers(){
@@ -342,13 +342,18 @@ $("geoSearchBtn").addEventListener("click",async()=>{
     results.forEach(result=>{
       const btn=document.createElement("button");btn.type="button";btn.className="geo-result";
       const title=type === "region"
-        ? (result.region || result.names.local || result.displayName)
+        ? (result.names.local || result.region || result.displayName.split(",")[0])
         : (result.city || result.names.local || result.displayName);
       btn.textContent=title;
-      const small=document.createElement("small");small.textContent=[result.region,result.country,result.displayName].filter(Boolean).join(" · ");btn.append(small);
+      const small=document.createElement("small");
+      small.textContent=type === "region"
+        ? [result.country, result.countryCode].filter(Boolean).join(" · ") || result.displayName
+        : [result.region,result.country,result.displayName].filter(Boolean).join(" · ");
+      btn.append(small);
       btn.addEventListener("click",()=>{
         if(type === "region") {
           $("entityName").value=title;
+          $("regionName").value=title;
         } else {
           if(type === "city") $("entityName").value=result.city || result.names.local;
           else $("cityName").value=result.city || result.names.local;
