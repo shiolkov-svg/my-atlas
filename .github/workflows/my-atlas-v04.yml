@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - develop/0.4
+      - "fix/**"
   pull_request:
     branches:
       - main
