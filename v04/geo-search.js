@@ -86,7 +86,7 @@ export function createNominatimProvider({
     async searchCity({ query, countryCode = "", signal, featureType = "" } = {}) {
       const q = String(query || "").trim();
       if (q.length < 2) throw new Error("Введите название города");
-      const cacheKey = [base, normalize(q), countryCode.toLowerCase(), language].join("|");
+      const cacheKey = [base, normalize(q), countryCode.toLowerCase(), featureType || "any", language].join("|");
       const cached = readCache(cacheKey);
       if (cached) return cached;
 
@@ -130,7 +130,11 @@ export function createNominatimProvider({
     },
 
     async searchRegion(options = {}) {
-      return this.searchCity({ ...options, featureType: "state" });
+      const strict = await this.searchCity({ ...options, featureType: "state" });
+      // Some Nominatim instances return no state-feature result for local administrative names.
+      // Retry an unfiltered query; the UI still requires explicit user selection.
+      if (strict.length) return strict;
+      return this.searchCity({ ...options, featureType: "" });
     }
   };
 }
