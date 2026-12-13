@@ -92,12 +92,13 @@ export function createNominatimProvider({
 
       await waitForRateLimit();
       const url = new URL(base + "/search");
-      url.searchParams.set("q", q);
+      if (featureType === "state") url.searchParams.set("state", q);
+      else url.searchParams.set("q", q);
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
       url.searchParams.set("limit", "8");
-      if (["country", "state", "city", "settlement"].includes(featureType)) url.searchParams.set("featureType", featureType);
+
       url.searchParams.set("accept-language", language);
       if (/^[a-z]{2}$/i.test(countryCode)) url.searchParams.set("countrycodes", countryCode.toLowerCase());
 
