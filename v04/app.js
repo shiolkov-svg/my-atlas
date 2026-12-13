@@ -58,12 +58,12 @@ function getAncestor(entity, type) {
 }
 function findChild(parentId, type, name, countryCode = null) {
   return atlas.entities.find(x => x.type === type && x.parentId === parentId &&
-    (norm(nameOf(x)) === norm(name) || x.names.aliases?.some(a => norm(a) === norm(name))) &&
+    namesMatch(x, name) &&
     (!countryCode || !x.countryCode || x.countryCode === countryCode));
 }
 function ensureCountry(name, code) {
   const found = atlas.entities.find(x => x.type === "country" &&
-    ((code && x.countryCode === code) || norm(nameOf(x)) === norm(name)));
+    ((code && x.countryCode === code) || namesMatch(x, name)));
   if (found) return found;
   const country = createEntity("country", { names:{local:name,international:name}, countryCode:code || null, status:"none" });
   atlas.entities.push(country); return country;
@@ -157,8 +157,8 @@ function findExistingEntity(type, values, country, parent) {
   return atlas.entities.find(entity => {
     if (entity.type !== type || !candidates.some(value => namesMatch(entity, value))) return false;
     if (type === "country") return true;
-    if (type === "place") return entity.parentId === parent?.id;
-    return countryOf(entity)?.id === country?.id;
+    if (type === "region") return countryOf(entity)?.id === country?.id;
+    return entity.parentId === parent?.id;
   }) || null;
 }
 function showDuplicate(entity, details) {
@@ -226,9 +226,11 @@ function saveEntity(event) {
   const country = type === "country" ? null : ensureCountry(countryName, code);
   const geoData = (() => { try { return JSON.parse($("cityName").dataset.geo || "null"); } catch { return null; } })();
   let parent = country;
+  if ((type === "city" || type === "place") && regionName) {
+    parent = ensureRegion(country, regionName, code);
+  }
   if (type === "place" && cityName) {
-    const region = regionName ? ensureRegion(country, regionName, code) : null;
-    parent = ensureCity(region || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
+    parent = ensureCity(parent || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
   }
   const namesToMatch = [name, type === "city" ? cityName : null, geoData?.names?.local, geoData?.names?.international, ...(geoData?.names?.aliases || [])];
   const duplicate = findExistingEntity(type, namesToMatch, country, parent);
@@ -243,7 +245,6 @@ function saveEntity(event) {
   }
 
   if (type === "region") parent = country;
-  if (type === "city") parent = regionName ? ensureRegion(country, regionName, code) : country;
   const entity = createEntity(type, {
     names: type === "city" && geoData?.names ? geoData.names : { local: name, international: name },
     parentId: parent?.id || null,
