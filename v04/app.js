@@ -311,6 +311,7 @@ function countryClicked(feature) {
   if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code:null});$("entityName").value=name;}
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
+$("entityType").addEventListener("change",updateRequiredFields);
 $("closeEntityDialog").addEventListener("click",closeEntityDialog);
 $("cancelEntityDialog").addEventListener("click",closeEntityDialog);
 $("entityDialog").addEventListener("cancel",()=>{$("entityForm").reset();$("geoResults").hidden=true;});
