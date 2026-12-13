@@ -83,7 +83,7 @@ export function createNominatimProvider({
     id: "nominatim",
     attribution: 'Geocoding data © OpenStreetMap contributors (ODbL)',
 
-    async searchCity({ query, countryCode = "", signal } = {}) {
+    async searchCity({ query, countryCode = "", signal, featureType = "" } = {}) {
       const q = String(query || "").trim();
       if (q.length < 2) throw new Error("Введите название города");
       const cacheKey = [base, normalize(q), countryCode.toLowerCase(), language].join("|");
@@ -97,6 +97,7 @@ export function createNominatimProvider({
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
       url.searchParams.set("limit", "8");
+      if (["country", "state", "city", "settlement"].includes(featureType)) url.searchParams.set("featureType", featureType);
       url.searchParams.set("accept-language", language);
       if (/^[a-z]{2}$/i.test(countryCode)) url.searchParams.set("countrycodes", countryCode.toLowerCase());
 
@@ -126,6 +127,10 @@ export function createNominatimProvider({
         clearTimeout(timeout);
         signal?.removeEventListener("abort", abortFromCaller);
       }
+    },
+
+    async searchRegion(options = {}) {
+      return this.searchCity({ ...options, featureType: "state" });
     }
   };
 }
