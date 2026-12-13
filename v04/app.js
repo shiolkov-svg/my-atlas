@@ -312,6 +312,7 @@ function countryClicked(feature) {
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
 $("entityType").addEventListener("change",updateRequiredFields);
+$("countryName").addEventListener("input",()=>{delete $("countryName").dataset.code;});
 $("closeEntityDialog").addEventListener("click",closeEntityDialog);
 $("cancelEntityDialog").addEventListener("click",closeEntityDialog);
 $("entityDialog").addEventListener("cancel",()=>{$("entityForm").reset();$("geoResults").hidden=true;});
