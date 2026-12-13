@@ -31,8 +31,10 @@ test("region and city searches use separate cache entries", async () => {
   await provider.searchRegion({ query: "MYATLAS-CACHE-TEST-REGION" });
 
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].searchParams.get("featureType"), null);
-  assert.equal(calls[1].searchParams.get("featureType"), "state");
+  assert.equal(calls[0].searchParams.get("q"), "MYATLAS-CACHE-TEST-REGION");
+  assert.equal(calls[0].searchParams.get("state"), null);
+  assert.equal(calls[1].searchParams.get("q"), null);
+  assert.equal(calls[1].searchParams.get("state"), "MYATLAS-CACHE-TEST-REGION");
 });
 
 test("region search falls back to general search when state filter returns no results", async () => {
@@ -42,7 +44,7 @@ test("region search falls back to general search when state filter returns no re
     fetchImpl: async url => {
       const parsed = new URL(url);
       calls.push(parsed);
-      if (parsed.searchParams.get("featureType") === "state") return response([]);
+      if (parsed.searchParams.get("state")) return response([]);
       return response([{
         place_id: 7, osm_type: "relation", osm_id: 7,
         name: "Samara Oblast", display_name: "Samara Oblast, Russia",
