@@ -119,8 +119,11 @@ function updateRequiredFields() {
   $("countryLabel").hidden = !countryRequired;
   $("regionLabel").hidden = type === "country" || type === "region";
   $("cityLabel").hidden = type !== "place";
-  $("geoSearchBtn").hidden = type !== "city" && type !== "place";
-  $("geoHint").hidden = type !== "city" && type !== "place";
+  $("geoSearchBtn").hidden = type !== "region" && type !== "city" && type !== "place";
+  $("geoHint").hidden = type !== "region" && type !== "city" && type !== "place";
+  $("geoSearchBtn").textContent = type === "region"
+    ? (language === "ru" ? "Найти регион" : "Find region")
+    : tr("findCity");
   const labels = {
     country: language === "ru" ? "Название страны" : "Country name",
     region: language === "ru" ? "Название региона" : "Region name",
@@ -323,28 +326,38 @@ $("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newN
 $("cancelNoteBtn").addEventListener("click",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
 $("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("newNoteText").value.trim();if(!text||!selectedEntityId)return;addNote(atlas,selectedEntityId,text,$("newNoteDate").value||null);persist();renderNotes();$("noteForm").reset();$("noteForm").hidden=true;});
 $("geoSearchBtn").addEventListener("click",async()=>{
-  const query=($("entityType").value === "city" ? $("entityName").value.trim() : $("cityName").value.trim()), code=$("countryName").dataset.code || "";
+  const type=$("entityType").value;
+  const query=(type === "place" ? $("cityName").value : $("entityName").value).trim();
+  const code=$("countryName").dataset.code || "";
   if(query.length<2){$("formError").textContent=tr("enterCity");return;}
   $("formError").textContent="";$("geoResults").hidden=false;$("geoResults").textContent=language==="ru"?"Ищем варианты…":"Searching…";
   try{
-    const results=await geo.searchCity({query,countryCode:code});
+    const results=type === "region"
+      ? await geo.searchRegion({query,countryCode:code})
+      : await geo.searchCity({query,countryCode:code});
     const box=$("geoResults");box.innerHTML="";
     if(!results.length){box.textContent=tr("noResults");return;}
     const heading=document.createElement("p");heading.className="hint";heading.textContent=tr("chooseResult");box.append(heading);
     results.forEach(result=>{
       const btn=document.createElement("button");btn.type="button";btn.className="geo-result";
-      const title=result.city || result.names.local || result.displayName;
+      const title=type === "region"
+        ? (result.region || result.names.local || result.displayName)
+        : (result.city || result.names.local || result.displayName);
       btn.textContent=title;
       const small=document.createElement("small");small.textContent=[result.region,result.country,result.displayName].filter(Boolean).join(" · ");btn.append(small);
       btn.addEventListener("click",()=>{
-        if ($("entityType").value === "city") $("entityName").value = result.city || result.names.local;
-        else $("cityName").value=result.city || result.names.local;
-        $("regionName").value=result.region || "";
+        if(type === "region") {
+          $("entityName").value=title;
+        } else {
+          if(type === "city") $("entityName").value=result.city || result.names.local;
+          else $("cityName").value=result.city || result.names.local;
+          $("regionName").value=result.region || "";
+          const chosen=toCityEntityFields(result);
+          $("cityName").dataset.geo=JSON.stringify({coordinates:chosen.coordinates,names:chosen.names,provider:chosen.source});
+        }
         $("countryName").value=result.country || $("countryName").value;
         $("countryName").dataset.code=result.countryCode || code;
         $("geoResults").hidden=true;
-        const chosen=toCityEntityFields(result);
-        $("cityName").dataset.geo=JSON.stringify({coordinates:chosen.coordinates,names:chosen.names,provider:chosen.source});
       });
       box.append(btn);
     });
