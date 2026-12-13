@@ -295,8 +295,9 @@ function countryStyle(feature) {
     const names=[country.names?.local,country.names?.international,...(country.names?.aliases||[])].filter(Boolean).map(norm);
     const matchesName=names.includes(mapName);
     const matchesCode=mapCode && country.countryCode && String(country.countryCode).toUpperCase()===mapCode;
+    if (!matchesName && !matchesCode) return false;
     const hasVisitedChild=atlas.entities.some(child=>child.id!==country.id && getAncestor(child,"country")?.id===country.id && child.status==="visited");
-    return country.status==="visited" || hasVisitedChild || matchesName && (country.status==="visited" || hasVisitedChild) || matchesCode && (country.status==="visited" || hasVisitedChild);
+    return country.status==="visited" || hasVisitedChild;
   });
   return {color:"#c8cfca",weight:.8,fillColor:found?"#668a78":"#f0f1ee",fillOpacity:1};
 }
