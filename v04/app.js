@@ -232,8 +232,10 @@ function saveEntity(event) {
     : null;
   if (type === "city") parent = existingRegion || country;
   if (type === "place") {
-    const cityParent = findChild((existingRegion || country).id, "city", cityName, code);
-    parent = cityParent || null;
+    const cityParent = cityName
+      ? findChild((existingRegion || country).id, "city", cityName, code)
+      : null;
+    parent = cityParent || existingRegion || country;
   }
   const namesToMatch = [name, type === "city" ? cityName : null, geoData?.names?.local, geoData?.names?.international, ...(geoData?.names?.aliases || [])];
   const duplicate = findExistingEntity(type, namesToMatch, country, parent);
