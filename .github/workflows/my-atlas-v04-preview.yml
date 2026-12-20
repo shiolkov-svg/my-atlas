@@ -22,6 +22,8 @@ jobs:
           node --check v04/geo-search.js
           node --check v04/map-geography.js
           node --check v04/i18n.js
+          node --check v04/live-geography-smoke.cjs
+          node --check v04/live-app-map-smoke.cjs
       - name: Run data model tests
         working-directory: v04
         run: npm test
@@ -32,6 +34,8 @@ jobs:
           node v04/browser-smoke.cjs
       - name: Test real ADM1 sources in browser
         run: node v04/live-geography-smoke.cjs
+      - name: Test real app region layers and clicks
+        run: node v04/live-app-map-smoke.cjs
       - name: Prepare preview folder
         run: |
           mkdir -p package
