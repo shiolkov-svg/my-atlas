@@ -13,6 +13,20 @@ const { spawn } = require("node:child_process");
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.route("https://tile.openstreetmap.org/**", route => route.abort());
+    page.route("https://nominatim.openstreetmap.org/search**", route =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          place_id: 12345, osm_type: "relation", osm_id: 12345,
+          lat: "37.5", lon: "14.0", name: "Sicily",
+          display_name: "Sicily, Italy",
+          namedetails: { name: "Sicily", "name:en": "Sicily", "name:it": "Sicilia" },
+          address: { state: "Sicily", country: "Italy", country_code: "it" },
+          type: "administrative", class: "boundary", importance: 0.8
+        }])
+      })
+    );
     page.route("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/**", route =>
       route.fulfill({
         status: 200,
@@ -52,8 +66,26 @@ const { spawn } = require("node:child_process");
     await page.locator("#entityList [data-entity]").first().click();
     await page.locator("#detailDialog[open]").waitFor();
     assert.equal(await page.locator("#detailStatus").inputValue(), "wishlist");
+    // Regression: a region can be added without a city, and its country is resolved from geocoding.
+    await page.locator("#addBtn").click();
+    await page.locator("#entityDialog[open]").waitFor();
+    await page.locator("#entityType").selectOption("region");
+    await page.locator("#entityName").fill("Sicily");
+    await page.locator("#geoSearchBtn").click();
+    await page.locator("#geoResults .geo-result").first().waitFor();
+    await page.locator("#geoResults .geo-result").first().click();
+    assert.equal(await page.locator("#countryName").inputValue(), "Italy");
+    assert.equal(await page.locator("#cityLabel").isHidden(), true);
+    await page.locator("#entityForm button[type=submit]").click();
+    await page.locator("#entityDialog").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => {
+      const data = JSON.parse(localStorage.getItem("my-atlas-data-v04"));
+      const region = data?.entities?.find(item => item.type === "region" && item.names?.local === "Sicily");
+      const country = data?.entities?.find(item => item.id === region?.parentId);
+      return region && country?.names?.local === "Italy";
+    });
     assert.deepEqual(errors, [], "Browser JavaScript errors occurred");
-    console.log("PASS: country click, create, status update and persistence after reload");
+    console.log("PASS: country lifecycle, persistence, region search and automatic country parent");
   } finally {
     await browser.close();
     server.kill();
