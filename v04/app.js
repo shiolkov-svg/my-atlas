@@ -3,6 +3,7 @@ import { createLocalStorageAdapter } from "./storage.js";
 import { createNominatimProvider, toCityEntityFields } from "./geo-search.js";
 import { t, getDisplayName, getLanguage } from "./i18n.js";
 import { countryMatchesFeature, countryIso2FromFeature, countryIso3FromFeature, regionMatchesFeature } from "./map-geography.js";
+import { countryHasVisitedDescendant, regionHasVisitedDescendant } from "./map-status.js";
 
 const $ = id => document.getElementById(id);
 const storage = createLocalStorageAdapter();
@@ -412,24 +413,20 @@ function regionEntityForFeature(feature){
 }
 function countryStyle(feature){
   const country=entities("country").find(item=>countryMatchesFeature(item,feature,language));
-  const hasVisitedChild=country&&atlas.entities.some(child=>
-    child.id!==country.id&&getAncestor(child,"country")?.id===country.id&&child.status==="visited"
-  );
   const fullyVisited=!!country&&country.status==="visited";
+  const partiallyVisited=!!country&&countryHasVisitedDescendant(atlas.entities,country.id);
   return {
-    color:"#c8d2cc", weight:.7,
-    fillColor:fullyVisited?"#668a78":hasVisitedChild?"#d8e4dc":"#e7ede8",
+    color:partiallyVisited?"#829b8d":"#c8d2cc", weight:partiallyVisited?1.15:.7,
+    fillColor:fullyVisited?"#668a78":"#e7ede8",
     fillOpacity:1
   };
 }
 function regionStyle(feature){
   const region=regionEntityForFeature(feature);
-  const hasVisitedChild=region&&atlas.entities.some(child=>
-    child.id!==region.id&&getAncestor(child,"region")?.id===region.id&&child.status==="visited"
-  );
-  const visited=!!region&&(region.status==="visited"||hasVisitedChild);
+  const visited=!!region&&region.status==="visited";
+  const partiallyVisited=!!region&&regionHasVisitedDescendant(atlas.entities,region.id);
   return {
-    color:"#aebbb2",weight:.65,
+    color:partiallyVisited?"#829b8d":"#aebbb2",weight:partiallyVisited?1.1:.65,
     fillColor:visited?"#668a78":"#e7ede8",
     fillOpacity:visited?.82:0
   };
