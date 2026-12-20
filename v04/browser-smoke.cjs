@@ -43,6 +43,27 @@ const { spawn } = require("node:child_process");
         })
       })
     );
+    page.route("https://www.geoboundaries.org/api/current/gbOpen/TST/ADM1/", route =>
+      route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ simplifiedGeometryGeoJSON: "https://test-fixtures.local/testland-adm1.geojson" })
+      })
+    );
+    page.route("https://test-fixtures.local/testland-adm1.geojson", route =>
+      route.fulfill({
+        status: 200, contentType: "application/geo+json",
+        body: JSON.stringify({
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            properties: { shapeName: "Test Region", shapeNameLocal: "Test Region", shapeGroup: "Testland" },
+            geometry: { type: "Polygon", coordinates: [[
+              [4, 19], [16, 19], [16, 31], [4, 31], [4, 19]
+            ]] }
+          }]
+        })
+      })
+    );
     await page.goto("http://127.0.0.1:8765/", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => !!document.querySelector("#map canvas"));
     await page.waitForTimeout(500);
@@ -52,8 +73,15 @@ const { spawn } = require("node:child_process");
     await page.locator("#entityDialog[open]").waitFor({ timeout: 5000 });
     assert.equal(await page.locator("#entityName").inputValue(), "Testland");
     await page.locator("#entityStatus").selectOption("visited");
+    const boundaryResponse = page.waitForResponse("https://test-fixtures.local/testland-adm1.geojson");
     await page.locator("#entityForm button[type=submit]").click();
     await page.locator("#entityDialog").waitFor({ state: "hidden" });
+    // ADM1 must load as soon as a country is saved, even with zero saved regions.
+    await boundaryResponse;
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await page.locator("#detailDialog[open]").waitFor();
+    assert.equal(await page.locator("#detailTitle").textContent(), "Test Region");
+    await page.locator("#closeDetailDialog").click();
     await page.locator("#entityList [data-entity]").first().click();
     await page.locator("#detailDialog[open]").waitFor();
     assert.equal(await page.locator("#detailStatus").inputValue(), "visited");
