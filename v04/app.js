@@ -294,16 +294,21 @@ function renderNotes() {
 function closeTopDialog(dialog) { if(dialog.open) dialog.close("cancel"); }
 function initMap() {
   if (!window.L) { $("map").textContent="Не удалось загрузить карту."; return; }
-  map=L.map("map",{worldCopyJump:true,minZoom:2,scrollWheelZoom:false}).setView([25,10],2);
+  map=L.map("map",{worldCopyJump:true,minZoom:2,scrollWheelZoom:false,preferCanvas:true}).setView([25,10],2);
+  const mapRenderer=L.canvas({padding:0.5});
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
     attribution:"© OpenStreetMap contributors · Regional boundaries: geoBoundaries / Natural Earth",
     maxZoom:19
   }).addTo(map);
   countryLayer=L.geoJSON(null,{
+    renderer:mapRenderer,
+    smoothFactor:1.5,
     style:feature=>countryStyle(feature),
     onEachFeature:(feature,layer)=>layer.on("click",()=>countryClicked(feature))
   }).addTo(map);
   regionLayer=L.geoJSON(null,{
+    renderer:mapRenderer,
+    smoothFactor:1.5,
     style:feature=>regionStyle(feature),
     onEachFeature:(feature,layer)=>{
       const region=regionEntityForFeature(feature);
@@ -312,7 +317,9 @@ function initMap() {
     }
   }).addTo(map);
   cityLayer=L.layerGroup().addTo(map);
-  fetch("https://raw.githubusercontent.com/datasets/geo-countries/main/data/countries.geojson")
+  // Natural Earth 1:110m is deliberately simplified for a fast interactive world map.
+  // Pin the source revision so map geometry cannot change unexpectedly between builds.
+  fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_admin_0_countries.geojson",{cache:"force-cache"})
     .then(r=>{if(!r.ok)throw new Error("Country boundaries HTTP "+r.status);return r.json();})
     .then(data=>{
       countryFeatures=Array.isArray(data.features)?data.features:[];
@@ -416,7 +423,7 @@ function countryClicked(feature) {
   const existing=atlas.entities.find(entity=>entity.type==="country"&&countryMatchesFeature(entity,feature,language));
   if(existing){openDetail(existing.id);return;}
   const props=feature.properties||{};
-  const code=props["ISO3166-1-Alpha-2"]||props.ISO_A2||props.iso_a2||null;
+  const code=props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||null;
   if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code});$("entityName").value=name;}
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
