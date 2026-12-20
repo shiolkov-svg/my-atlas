@@ -1,14 +1,14 @@
 function normalize(value){
   return String(value||"")
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g,"")
+    .replace(/[\u0300-\u036f]/g,"")
     .toLocaleLowerCase()
     .replace(/[ё]/g,"е")
     .replace(/&/g," and ")
-    .replace(/[^\\p{L}\\p{N}]+/gu," ")
-    .replace(/\\s+/g," ")
+    .replace(/[^\p{L}\p{N}]+/gu," ")
+    .replace(/\s+/g," ")
     .trim()
-    .replace(/\\b(region|province|state|oblast|district|county|viloyati|viloyat|departement|department|prefecture|governorate)\\b$/i,"")
+    .replace(/\b(region|province|state|oblast|district|county|viloyati|viloyat|departement|department|prefecture|governorate)\b$/i,"")
     .trim();
 }
 function entityNames(entity){
