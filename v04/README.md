@@ -1,35 +1,38 @@
-# MY ATLAS 0.4 — development foundation
+# MY ATLAS 0.4 — development preview
 
-This is an isolated development area. The production v0.3 files at the repository root are intentionally unchanged.
+This is an isolated development version. The stable v0.3 files at the repository root and the `main` branch are intentionally unchanged.
 
-## Modules
+## Current functionality
 
-- `data-model.js` — linked country / region / city / place entities, names, visit status, visit dates, notes, validation and v3 migration.
-- `geo-search.js` — explicit city lookup through a replaceable geocoder adapter; no autocomplete.
-- `i18n.js` — Russian and English interface strings, separate from geographic names.
-- `storage.js` — isolated local persistence and JSON import/export using a v0.4-only storage key.
-- `tests/` — automated checks for the data model and localization.
+- Interactive world map with country visit states, partial-visit states and saved city markers.
+- Country → region → city → place relationships with manual entry and explicit geocoding search.
+- Automatic country assignment when a region is selected from search results.
+- International region matching with Unicode normalization, alternate names and ISO country identifiers.
+- Search across saved place names, parent geography and note text; filters by object type and visit status.
+- Object cards with visit status, multiple dated notes and safe deletion of an object with its descendants.
+- Russian and English interface, independent from local and international geographic names.
+- Local persistence and explicit JSON backup/import.
 
 ## Data principles
 
 - Geographic objects have stable IDs and parent links.
-- A country can exist without being marked visited.
-- Visit status is independent from notes; wishlist is supported.
-- Each object can contain multiple dated notes and multiple visit dates.
-- Local, international and alternative names are stored separately.
-- Interface language and geographic-name display policy are independent.
-- Imports are explicit and validated. Fresh v0.4 data starts empty.
+- Visiting one city or region does not mark the entire country as fully visited.
+- A country can exist without being marked visited; wishlist is supported.
+- Each object can contain multiple dated notes and visit dates.
+- Deleting a parent removes its complete descendant subtree to prevent broken links.
+- v0.4 uses a separate storage key (`my-atlas-data-v04`); it does not overwrite v0.3 data.
 
 ## Checks
 
-Run `npm test` from this directory. GitHub Actions is configured to run the same checks for pushes to `develop/0.4`.
+Run `npm test` from this directory. GitHub Actions also runs a Chromium browser smoke test covering map startup, persistence, region creation, automatic country linking, search, filters, notes, deletion and a narrow mobile viewport.
 
-## Important limitations
+## Current technical limits
 
-The modules are not yet integrated into the production UI. Geocoding currently uses the public Nominatim endpoint for low-volume personal testing; its policy does not make it suitable as the backend for a public multi-user product. The adapter is replaceable.
-
-No live browser preview or end-to-end UI test has been completed. Do not publish this directory as the live app until integration, accessibility, mobile layout, import/export and browser behavior are tested.
+- Geocoding uses the public Nominatim endpoint for low-volume personal testing. Its public service policy is not suitable as the backend for a public multi-user product; the adapter will need a production provider or a compliant self-hosted service.
+- Regional boundaries are loaded on demand for countries with saved regions. Availability, naming and detail depend on upstream geoBoundaries datasets.
+- Map tiles and external geographic data require an internet connection.
+- Authentication, cloud sync, privacy controls, production geocoding and broad cross-country map verification remain future work before a public release.
 
 ## Data safety
 
-The v0.4 storage key is `my-atlas-data-v04`. The v0.3 key `my-atlas-data-v02` is not read, modified or deleted. The user's current v3 test records are not seeded into the fresh v4 atlas.
+Export a JSON backup before testing important records. Import explicitly replaces the current v0.4 atlas after confirmation. The v0.3 storage key is not read, modified or deleted.
