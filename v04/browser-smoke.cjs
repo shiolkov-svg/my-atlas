@@ -67,6 +67,7 @@ const { spawn } = require("node:child_process");
     await page.locator("#detailDialog[open]").waitFor();
     assert.equal(await page.locator("#detailStatus").inputValue(), "wishlist");
     // Regression: a region can be added without a city, and its country is resolved from geocoding.
+    await page.locator("#closeDetailDialog").click();
     await page.locator("#addBtn").click();
     await page.locator("#entityDialog[open]").waitFor();
     await page.locator("#entityType").selectOption("region");
