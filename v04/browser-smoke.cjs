@@ -85,8 +85,35 @@ const { spawn } = require("node:child_process");
       const country = data?.entities?.find(item => item.id === region?.parentId);
       return region && country?.names?.local === "Italy";
     });
+    // Search and filters include visit status and note text.
+    await page.locator("#entitySearch").fill("Sicily");
+    assert.equal(await page.locator("#entityList [data-entity]").count(), 1);
+    await page.locator("#entityStatusFilter").selectOption("wishlist");
+    assert.equal(await page.locator("#entityList [data-entity]").count(), 0);
+    await page.locator("#entityStatusFilter").selectOption("visited");
+    assert.equal(await page.locator("#entityList [data-entity]").count(), 1);
+    await page.locator("#entitySearch").fill("");
+    await page.locator("#entityFilter").selectOption("all");
+
+    // Add a note and safely delete the selected region.
+    await page.locator("#entityList [data-entity]").filter({hasText:"Sicily"}).click();
+    await page.locator("#detailDialog[open]").waitFor();
+    await page.locator("#addNoteBtn").click();
+    await page.locator("#newNoteText").fill("A memorable coastline");
+    await page.locator("#noteForm button[type=submit]").click();
+    await page.locator(".note-card").getByText("A memorable coastline").waitFor();
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#deleteEntityBtn").click();
+    await page.locator("#detailDialog").waitFor({state:"hidden"});
+    await page.waitForFunction(() => {
+      const data = JSON.parse(localStorage.getItem("my-atlas-data-v04"));
+      return !data?.entities?.some(item => item.type === "region" && item.names?.local === "Sicily");
+    });
+
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator(".archive-panel").isVisible(), true);
     assert.deepEqual(errors, [], "Browser JavaScript errors occurred");
-    console.log("PASS: country lifecycle, persistence, region search and automatic country parent");
+    console.log("PASS: map lifecycle, persistence, region search, filters, notes, deletion and mobile layout");
   } finally {
     await browser.close();
     server.kill();
