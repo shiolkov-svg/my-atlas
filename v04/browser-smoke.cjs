@@ -6,6 +6,7 @@ const { spawn } = require("node:child_process");
   const server = spawn("python3", ["-m", "http.server", "8765", "--bind", "127.0.0.1"], {
     cwd: __dirname, stdio: "ignore"
   });
+  await new Promise(resolve => setTimeout(resolve, 1000));
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
