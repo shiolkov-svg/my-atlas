@@ -358,7 +358,27 @@ function initMap() {
     onEachFeature:(feature,layer)=>{
       const region=regionEntityForFeature(feature);
       if(region) layer.bindTooltip(nameOf(region));
-      layer.on("click",()=>{const match=regionEntityForFeature(feature);if(match)openDetail(match.id);});
+      layer.on("click",()=>{
+        let match=regionEntityForFeature(feature);
+        if(match){openDetail(match.id);return;}
+        const country=byId(feature.properties?._atlasCountryId);
+        if(!country)return;
+        const props=feature.properties||{};
+        const canonical=String(props.shapeNameLocal||props.shapeName||props.NAME_1||props.name||props.NAME||"").trim();
+        if(!canonical)return;
+        const alternate=[props.shapeNameAlt,props.shapeNameEN,props.shapeNameRU,props.name_alt]
+          .filter(Boolean).flatMap(value=>String(value).split("|")).map(value=>value.trim()).filter(value=>value&&value!==canonical);
+        const local=String(props.shapeNameLocal||props.shapeNameRU||canonical).trim();
+        const international=String(props.shapeNameEN||props.shapeName||props.NAME_1||canonical).trim();
+        match=createEntity("region",{
+          names:{local,international,aliases:[...new Set([canonical,...alternate])]},
+          parentId:country.id,countryCode:country.countryCode,status:"visited",source:"geoBoundaries"
+        });
+        atlas.entities.push(match);
+        layer.bindTooltip(nameOf(match));
+        persist();
+        openDetail(match.id);
+      });
     }
   }).addTo(map);
   cityLayer=L.layerGroup().addTo(map);
@@ -436,7 +456,9 @@ async function fetchRegionBoundaries(iso3){
 }
 function loadRegionBoundariesForSavedRegions(){
   if(!regionLayer||!countryFeatures.length)return;
-  const countryIds=[...new Set(entities("region").map(region=>region.parentId).filter(Boolean))];
+  // Load ADM1 for every country in the user's atlas, before a region exists.
+  // This enables map-first region selection instead of requiring manual region creation.
+  const countryIds=[...new Set(entities("country").map(country=>country.id))];
   countryIds.forEach(countryId=>{
     if(regionBoundaryLoads.has(countryId))return;
     const country=byId(countryId);
@@ -497,7 +519,6 @@ $("deleteEntityBtn").addEventListener("click",deleteSelectedEntity);
 $("entitySearch").addEventListener("input",render);
 $("entityFilter").addEventListener("change",render);
 $("entityStatusFilter").addEventListener("change",render);
-$("entityFilter").addEventListener("change",render);
 $("detailStatus").addEventListener("change",e=>{
   const entity=byId(selectedEntityId); if(!entity)return;
   entity.status=e.target.value; entity.updatedAt=new Date().toISOString();
