@@ -55,7 +55,8 @@
           <div><p class="eyebrow" data-i18n="geography">ВАША ГЕОГРАФИЯ</p><h2 data-i18n="myPlaces">Мои места</h2></div>
           <button class="primary-btn" id="addBtn"><span>＋</span><span data-i18n="addRecord">Добавить запись</span></button>
         </div>
-        <div class="entity-tools"><label class="entity-search"><span class="sr-only">Поиск по атласу</span><input id="entitySearch" type="search" placeholder="Найти страну, регион или город" autocomplete="off"></label><select id="entityFilter" aria-label="Фильтр по типу"><option value="all">Все объекты</option><option value="country">Страны</option><option value="region">Регионы</option><option value="city">Города</option><option value="place">Места</option></select></div>\n        <div id="entityList" class="entity-list"><div class="empty-state" data-i18n="empty">Атлас пока пуст. Добавьте первую запись.</div></div>
+        <div class="entity-tools"><label class="entity-search"><span class="sr-only">Поиск по атласу</span><input id="entitySearch" type="search" placeholder="Найти страну, регион или город" data-i18n-placeholder="searchPlaceholder" autocomplete="off"></label><select id="entityFilter" aria-label="Фильтр по типу"><option value="all" data-i18n="allTypes">Все объекты</option><option value="country">Страны</option><option value="region">Регионы</option><option value="city">Города</option><option value="place">Места</option></select><select id="entityStatusFilter" aria-label="Фильтр по статусу"><option value="all" data-i18n="allStatuses">Все статусы</option><option value="visited" data-i18n="visited">Посещено</option><option value="wishlist" data-i18n="wishlist">Хочу посетить</option><option value="none" data-i18n="none">Не отмечено</option></select></div><p id="entitySummary" class="list-summary" aria-live="polite"></p>
+        <div id="entityList" class="entity-list"><div class="empty-state" data-i18n="empty">Атлас пока пуст. Добавьте первую запись.</div></div>
       </div>
       <aside class="panel archive-panel">
         <p class="eyebrow" data-i18n="personalArchive">ЛИЧНЫЙ АРХИВ</p>
@@ -109,7 +110,8 @@
 
   <dialog id="detailDialog" class="dialog detail-dialog">
     <div class="dialog-head"><div><p class="eyebrow" data-i18n="objectCard">КАРТОЧКА ОБЪЕКТА</p><h2 id="detailTitle"></h2></div><button type="button" class="close-btn" id="closeDetailDialog" aria-label="Закрыть">×</button></div>
-    <p id="detailMeta" class="detail-meta"></p>\n    <div class="detail-actions"><button type="button" class="danger-btn" id="deleteEntityBtn">Удалить объект</button></div>
+    <p id="detailMeta" class="detail-meta"></p>
+    <div class="detail-actions"><button type="button" class="danger-btn" id="deleteEntityBtn">Удалить объект</button></div>
     <label class="detail-status-control"><span data-i18n="status">Статус</span><select id="detailStatus"><option value="visited">Посещено</option><option value="wishlist">Хочу посетить</option><option value="none">Не отмечено</option></select></label>
     <div class="notes-heading"><h3 data-i18n="notes">Заметки</h3><button type="button" class="secondary-btn" id="addNoteBtn" data-i18n="addNote">＋ Добавить заметку</button></div>
     <div id="notesList" class="notes-list"></div>
