@@ -48,8 +48,8 @@ jobs:
             read -r -p "Нажмите Enter для закрытия"
             exit 1
           }
-          PORT=8000
-          open "http://localhost:${PORT}"
+          # serve.py chooses an available port and opens that exact instance.
+          # Do not open localhost:8000 here: it may show a stale server version.
           python3 serve.py
           EOF
           chmod +x "package/Запустить MY ATLAS.command"
