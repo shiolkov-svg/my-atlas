@@ -97,7 +97,7 @@ function applyLanguage() {
   render();
 }
 function render() {
-  const countries = entities("country").filter(c => atlas.entities.some(x => x.id !== c.id && getAncestor(x,"country")?.id === c.id && x.status === "visited"));
+  const countries = entities("country").filter(c => c.status === "visited" || atlas.entities.some(x => x.id !== c.id && getAncestor(x,"country")?.id === c.id && x.status === "visited"));
   $("countryCount").textContent = new Set(countries.map(x=>x.id)).size;
   $("cityCount").textContent = entities("city").length;
   $("regionCount").textContent = entities("region").length;
@@ -282,6 +282,7 @@ function openDetail(id) {
   $("detailTitle").textContent=nameOf(entity);
   const country=getAncestor(entity,"country"), parent=byId(entity.parentId);
   $("detailMeta").textContent=[tr(entity.type+"Type"),parent&&nameOf(parent),country&&nameOf(country),tr(entity.status)].filter(Boolean).join(" · ");
+  $("detailStatus").value=entity.status || "none";
   renderNotes(); $("noteForm").hidden=true; $("detailDialog").showModal();
 }
 function renderNotes() {
@@ -424,7 +425,9 @@ function countryClicked(feature) {
   if(existing){openDetail(existing.id);return;}
   const props=feature.properties||{};
   const code=countryIso2FromFeature(feature);
-  if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code});$("entityName").value=name;}
+  openEntityDialog("country",{name,code});
+  $("entityStatus").value="none";
+  $("entityName").value=name;
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
 $("closeEntityDialog").addEventListener("click",closeEntityDialog);
@@ -436,6 +439,13 @@ $("updateDuplicateBtn").addEventListener("click",applyDuplicateUpdate);
 $("openDuplicateBtn").addEventListener("click",()=>{if(!pendingDuplicate)return;const id=pendingDuplicate.entity.id;pendingDuplicate=null;$("duplicatePanel").hidden=true;closeEntityDialog();openDetail(id);});
 $("cancelDuplicateBtn").addEventListener("click",()=>{pendingDuplicate=null;$("duplicatePanel").hidden=true;});
 $("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));
+$("detailStatus").addEventListener("change",e=>{
+  const entity=byId(selectedEntityId); if(!entity)return;
+  entity.status=e.target.value; entity.updatedAt=new Date().toISOString();
+  persist();
+  const country=getAncestor(entity,"country"), parent=byId(entity.parentId);
+  $("detailMeta").textContent=[tr(entity.type+"Type"),parent&&nameOf(parent),country&&nameOf(country),tr(entity.status)].filter(Boolean).join(" · ");
+});
 $("detailDialog").addEventListener("cancel",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
 $("detailDialog").addEventListener("click",e=>{if(e.target===$("detailDialog"))closeTopDialog($("detailDialog"));});
 $("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newNoteText").focus();});
