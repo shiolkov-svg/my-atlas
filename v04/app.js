@@ -116,14 +116,20 @@ function render() {
 function escapeHtml(value="") { return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function updateRequiredFields() {
   const type = $("entityType").value;
-  const countryRequired = type !== "country";
+  const countryRequired = type !== "country" && type !== "region";
   $("countryName").required = countryRequired;
   $("countryLabel").classList.toggle("required-field", countryRequired);
-  $("countryLabel").hidden = !countryRequired;
+  $("countryLabel").hidden = type === "country";
   $("regionLabel").hidden = type === "country" || type === "region";
   $("cityLabel").hidden = type !== "place";
-  $("geoSearchBtn").hidden = type !== "city" && type !== "place";
-  $("geoHint").hidden = type !== "city" && type !== "place";
+  $("geoSearchBtn").hidden = type === "country";
+  $("geoHint").hidden = type === "country";
+  $("geoSearchBtn").textContent = type === "region"
+    ? (language === "ru" ? "Найти регион и страну" : "Find region and country")
+    : tr("findCity");
+  $("geoHint").textContent = type === "region"
+    ? (language === "ru" ? "Выберите найденный регион — страна заполнится автоматически." : "Select a region result — its country will be filled automatically.")
+    : tr("geoHint");
   const labels = {
     country: language === "ru" ? "Название страны" : "Country name",
     region: language === "ru" ? "Название региона" : "Region name",
@@ -233,14 +239,20 @@ function applyDuplicateUpdate() {
 function saveEntity(event) {
   event.preventDefault();
   const type = $("entityType").value, name = $("entityName").value.trim();
-  const countryName = $("countryName").value.trim(), code = $("countryName").dataset.code || null;
+  const geoData = (() => { try { return JSON.parse($("cityName").dataset.geo || "null"); } catch { return null; } })();
+  const countryName = $("countryName").value.trim() || (type === "region" ? (geoData?.country || "") : "");
+  const code = $("countryName").dataset.code || geoData?.countryCode || null;
   const regionName = $("regionName").value.trim();
   const cityName = type === "city" ? ($("cityName").value.trim() || name) : $("cityName").value.trim();
   if (!name) { $("formError").textContent = tr("enterName"); $("entityName").focus(); return; }
-  if (type !== "country" && !countryName) { $("formError").textContent = tr("needCountry"); $("countryName").focus(); return; }
+  if (type !== "country" && !countryName) {
+    $("formError").textContent = type === "region"
+      ? (language === "ru" ? "Найдите регион через поиск или укажите страну вручную." : "Search for the region or enter its country manually.")
+      : tr("needCountry");
+    $("countryName").focus(); return;
+  }
 
   const country = type === "country" ? null : ensureCountry(countryName, code);
-  const geoData = (() => { try { return JSON.parse($("cityName").dataset.geo || "null"); } catch { return null; } })();
   let parent = country;
   if (type === "place" && cityName) {
     const region = regionName ? ensureRegion(country, regionName, code) : null;
@@ -261,10 +273,11 @@ function saveEntity(event) {
   if (type === "region") parent = country;
   if (type === "city") parent = regionName ? ensureRegion(country, regionName, code) : country;
   const entity = createEntity(type, {
-    names: type === "city" && geoData?.names ? geoData.names : { local: name, international: name },
+    names: (type === "city" || type === "region") && geoData?.names
+      ? geoData.names : { local: name, international: name },
     parentId: parent?.id || null,
     countryCode: code || country?.countryCode || null,
-    coordinates: type === "city" ? geoData?.coordinates || null : null,
+    coordinates: (type === "city" || type === "region") ? geoData?.coordinates || null : null,
     status: $("entityStatus").value,
     visitDate: $("visitDate").value || null,
     source: geoData?.provider || "manual"
@@ -351,8 +364,12 @@ function countryStyle(feature){
   const hasVisitedChild=country&&atlas.entities.some(child=>
     child.id!==country.id&&getAncestor(child,"country")?.id===country.id&&child.status==="visited"
   );
-  const visited=!!country&&(country.status==="visited"||hasVisitedChild);
-  return {color:"#c8d2cc",weight:.7,fillColor:visited?"#668a78":"#e7ede8",fillOpacity:1};
+  const fullyVisited=!!country&&country.status==="visited";
+  return {
+    color:"#c8d2cc", weight:.7,
+    fillColor:fullyVisited?"#668a78":hasVisitedChild?"#d8e4dc":"#e7ede8",
+    fillOpacity:1
+  };
 }
 function regionStyle(feature){
   const region=regionEntityForFeature(feature);
@@ -363,7 +380,7 @@ function regionStyle(feature){
   return {
     color:"#aebbb2",weight:.65,
     fillColor:visited?"#668a78":"#e7ede8",
-    fillOpacity:visited?.9:.22
+    fillOpacity:visited?.82:0
   };
 }
 async function fetchRegionBoundaries(iso3){
@@ -451,33 +468,60 @@ $("detailDialog").addEventListener("click",e=>{if(e.target===$("detailDialog"))c
 $("addNoteBtn").addEventListener("click",()=>{$("noteForm").hidden=false;$("newNoteText").focus();});
 $("cancelNoteBtn").addEventListener("click",()=>{$("noteForm").reset();$("noteForm").hidden=true;});
 $("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("newNoteText").value.trim();if(!text||!selectedEntityId)return;addNote(atlas,selectedEntityId,text,$("newNoteDate").value||null);persist();renderNotes();$("noteForm").reset();$("noteForm").hidden=true;});
-$("geoSearchBtn").addEventListener("click",async()=>{
-  const query=($("entityType").value === "city" ? $("entityName").value.trim() : $("cityName").value.trim()), code=$("countryName").dataset.code || "";
-  if(query.length<2){$("formError").textContent=tr("enterCity");return;}
-  $("formError").textContent="";$("geoResults").hidden=false;$("geoResults").textContent=language==="ru"?"Ищем варианты…":"Searching…";
-  try{
-    const results=await geo.searchCity({query,countryCode:code});
-    const box=$("geoResults");box.innerHTML="";
-    if(!results.length){box.textContent=tr("noResults");return;}
-    const heading=document.createElement("p");heading.className="hint";heading.textContent=tr("chooseResult");box.append(heading);
-    results.forEach(result=>{
-      const btn=document.createElement("button");btn.type="button";btn.className="geo-result";
-      const title=result.city || result.names.local || result.displayName;
-      btn.textContent=title;
-      const small=document.createElement("small");small.textContent=[result.region,result.country,result.displayName].filter(Boolean).join(" · ");btn.append(small);
-      btn.addEventListener("click",()=>{
-        if ($("entityType").value === "city") $("entityName").value = result.city || result.names.local;
-        else $("cityName").value=result.city || result.names.local;
-        $("regionName").value=result.region || "";
-        $("countryName").value=result.country || $("countryName").value;
-        $("countryName").dataset.code=result.countryCode || code;
-        $("geoResults").hidden=true;
-        const chosen=toCityEntityFields(result);
-        $("cityName").dataset.geo=JSON.stringify({coordinates:chosen.coordinates,names:chosen.names,provider:chosen.source});
+$("geoSearchBtn").addEventListener("click", async () => {
+  const type = $("entityType").value;
+  const query = type === "region" || type === "city" ? $("entityName").value.trim() : $("cityName").value.trim();
+  const code = $("countryName").dataset.code || "";
+  if (query.length < 2) {
+    $("formError").textContent = type === "region"
+      ? (language === "ru" ? "Введите название региона." : "Enter a region name.")
+      : tr("enterCity");
+    return;
+  }
+  $("formError").textContent = "";
+  $("geoResults").hidden = false;
+  $("geoResults").textContent = language === "ru" ? "Ищем варианты…" : "Searching…";
+  try {
+    const results = type === "region"
+      ? await geo.searchRegion({ query, countryCode: code })
+      : await geo.searchCity({ query, countryCode: code });
+    const box = $("geoResults"); box.innerHTML = "";
+    if (!results.length) { box.textContent = tr("noResults"); return; }
+    const heading = document.createElement("p");
+    heading.className = "hint"; heading.textContent = tr("chooseResult"); box.append(heading);
+    results.forEach(result => {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "geo-result";
+      const title = type === "region" ? (result.region || result.names.local || result.displayName) : (result.city || result.names.local || result.displayName);
+      btn.textContent = title;
+      const small = document.createElement("small");
+      small.textContent = [result.region, result.country, result.displayName].filter(Boolean).join(" · ");
+      btn.append(small);
+      btn.addEventListener("click", () => {
+        if (type === "region") {
+          $("entityName").value = result.region || result.names.local;
+          $("countryName").value = result.country || "";
+          $("countryName").dataset.code = result.countryCode || "";
+          $("cityName").dataset.geo = JSON.stringify({
+            coordinates: result.coordinates, names: result.names,
+            provider: result.provider, country: result.country, countryCode: result.countryCode
+          });
+        } else {
+          if (type === "city") $("entityName").value = result.city || result.names.local;
+          else $("cityName").value = result.city || result.names.local;
+          $("regionName").value = result.region || "";
+          $("countryName").value = result.country || $("countryName").value;
+          $("countryName").dataset.code = result.countryCode || code;
+          const chosen = toCityEntityFields(result);
+          $("cityName").dataset.geo = JSON.stringify({
+            coordinates: chosen.coordinates, names: chosen.names, provider: chosen.source
+          });
+        }
+        $("geoResults").hidden = true;
       });
       box.append(btn);
     });
-  }catch(error){$("geoResults").textContent=error.message || tr("searchError");}
+  } catch (error) { $("geoResults").textContent = error.message || tr("searchError"); }
 });
 $("languageSelect").addEventListener("change",e=>{language=getLanguage(e.target.value);atlas.preferences.interfaceLanguage=language;storage.save(atlas);applyLanguage();});
 $("exportBtn").addEventListener("click",()=>{
