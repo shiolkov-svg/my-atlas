@@ -39,7 +39,7 @@ const { spawn } = require("node:child_process");
     assert.equal(await page.locator("#entityName").inputValue(), "Testland");
     await page.locator("#entityStatus").selectOption("visited");
     await page.locator("#entityForm button[type=submit]").click();
-    await page.locator("#entityDialog:not([open])").waitFor();
+    await page.locator("#entityDialog").waitFor({ state: "hidden" });
     await page.locator("#entityList [data-entity]").first().click();
     await page.locator("#detailDialog[open]").waitFor();
     assert.equal(await page.locator("#detailStatus").inputValue(), "visited");
