@@ -2,6 +2,7 @@ import { createEntity, addNote, updateNote, removeNote, importAtlas, exportAtlas
 import { createLocalStorageAdapter } from "./storage.js";
 import { createNominatimProvider, toCityEntityFields } from "./geo-search.js";
 import { t, getDisplayName, getLanguage } from "./i18n.js";
+import { countryMatchesFeature, regionMatchesFeature } from "./map-geography.js";
 
 const $ = id => document.getElementById(id);
 const storage = createLocalStorageAdapter();
@@ -11,7 +12,9 @@ let language = getLanguage(atlas.preferences?.interfaceLanguage || "ru");
 let selectedEntityId = null;
 let selectedCountryOnMap = null;
 let pendingDuplicate = null;
-let map, countryLayer, cityLayer;
+let map, countryLayer, regionLayer, cityLayer;
+let countryFeatures = [];
+const regionBoundaryLoads = new Map();
 
 const words = {
   ru: {
@@ -292,37 +295,129 @@ function closeTopDialog(dialog) { if(dialog.open) dialog.close("cancel"); }
 function initMap() {
   if (!window.L) { $("map").textContent="Не удалось загрузить карту."; return; }
   map=L.map("map",{worldCopyJump:true,minZoom:2,scrollWheelZoom:false}).setView([25,10],2);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19}).addTo(map);
-  countryLayer=L.geoJSON(null,{style:feature=>countryStyle(feature),onEachFeature:(feature,layer)=>layer.on("click",()=>countryClicked(feature))}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    attribution:"© OpenStreetMap contributors · Regional boundaries: geoBoundaries / Natural Earth",
+    maxZoom:19
+  }).addTo(map);
+  countryLayer=L.geoJSON(null,{
+    style:feature=>countryStyle(feature),
+    onEachFeature:(feature,layer)=>layer.on("click",()=>countryClicked(feature))
+  }).addTo(map);
+  regionLayer=L.geoJSON(null,{
+    style:feature=>regionStyle(feature),
+    onEachFeature:(feature,layer)=>{
+      const region=regionEntityForFeature(feature);
+      if(region) layer.bindTooltip(nameOf(region));
+      layer.on("click",()=>{const match=regionEntityForFeature(feature);if(match)openDetail(match.id);});
+    }
+  }).addTo(map);
   cityLayer=L.layerGroup().addTo(map);
-  fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson").then(r=>{if(!r.ok)throw new Error();return r.json();}).then(data=>{countryLayer.addData(data);updateMapStyles();}).catch(()=>{$("map").insertAdjacentHTML("beforeend",'<div class="map-load-error">Не удалось загрузить границы стран. Проверьте подключение.</div>');});
+  fetch("https://raw.githubusercontent.com/datasets/geo-countries/main/data/countries.geojson")
+    .then(r=>{if(!r.ok)throw new Error("Country boundaries HTTP "+r.status);return r.json();})
+    .then(data=>{
+      countryFeatures=Array.isArray(data.features)?data.features:[];
+      countryLayer.addData(data);
+      updateMapStyles();
+    })
+    .catch(error=>{
+      console.error("MY ATLAS country boundaries failed:",error);
+      $("map").insertAdjacentHTML("beforeend",'<div class="map-load-error">Не удалось загрузить границы стран. Проверьте подключение.</div>');
+    });
   updateCityMarkers();
 }
-function featureName(feature){const p=feature.properties||{};return p.ADMIN||p.name||p.NAME||"";}
-function countryStyle(feature) {
-  const props=feature.properties||{};
-  const mapName=norm(featureName(feature));
-  const mapCode=String(props.ISO_A2||props.iso_a2||props.ADM0_A2||"").toUpperCase();
-  const found=atlas.entities.some(country=>{
-    if(country.type!=="country") return false;
-    const names=[country.names?.local,country.names?.international,...(country.names?.aliases||[])].filter(Boolean).map(norm);
-    const matchesName=names.includes(mapName);
-    const matchesCode=mapCode && country.countryCode && String(country.countryCode).toUpperCase()===mapCode;
-    const hasVisitedChild=atlas.entities.some(child=>child.id!==country.id && getAncestor(child,"country")?.id===country.id && child.status==="visited");
-    const matchesCountry=matchesName || Boolean(matchesCode);
-    return matchesCountry && (country.status==="visited" || hasVisitedChild);
-  });
-  return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
+function featureName(feature){
+  const p=feature.properties||{};
+  return p.name||p.ADMIN||p.admin||p.NAME||p.name_en||"";
 }
-function updateMapStyles(){if(countryLayer)countryLayer.setStyle(countryStyle);updateCityMarkers();}
+function findCountryMapFeature(country){
+  return countryFeatures.find(feature=>countryMatchesFeature(country,feature,language))||null;
+}
+function regionEntityForFeature(feature){
+  const countryId=feature.properties?._atlasCountryId;
+  return entities("region").find(region=>
+    (!countryId||region.parentId===countryId)&&regionMatchesFeature(region,feature)
+  )||null;
+}
+function countryStyle(feature){
+  const country=entities("country").find(item=>countryMatchesFeature(item,feature,language));
+  const hasVisitedChild=country&&atlas.entities.some(child=>
+    child.id!==country.id&&getAncestor(child,"country")?.id===country.id&&child.status==="visited"
+  );
+  const visited=!!country&&(country.status==="visited"||hasVisitedChild);
+  return {color:"#c8d2cc",weight:.7,fillColor:visited?"#668a78":"#e7ede8",fillOpacity:1};
+}
+function regionStyle(feature){
+  const region=regionEntityForFeature(feature);
+  const hasVisitedChild=region&&atlas.entities.some(child=>
+    child.id!==region.id&&getAncestor(child,"region")?.id===region.id&&child.status==="visited"
+  );
+  const visited=!!region&&(region.status==="visited"||hasVisitedChild);
+  return {
+    color:"#aebbb2",weight:.65,
+    fillColor:visited?"#668a78":"#e7ede8",
+    fillOpacity:visited?.9:.22
+  };
+}
+async function fetchRegionBoundaries(iso3){
+  if(!iso3) throw new Error("Country ISO-3 code is missing");
+  const metadataResponse=await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${encodeURIComponent(iso3)}/ADM1/`);
+  if(metadataResponse.status===404) return {type:"FeatureCollection",features:[]};
+  if(!metadataResponse.ok) throw new Error("geoBoundaries metadata HTTP "+metadataResponse.status);
+  const metadata=await metadataResponse.json();
+  const geometryUrl=metadata.simplifiedGeometryGeoJSON||metadata.gjDownloadURL;
+  if(!geometryUrl) return {type:"FeatureCollection",features:[]};
+  const geometryResponse=await fetch(geometryUrl);
+  if(!geometryResponse.ok) throw new Error("Regional boundaries HTTP "+geometryResponse.status);
+  const collection=await geometryResponse.json();
+  if(!Array.isArray(collection.features)) throw new Error("Invalid regional boundary data");
+  return collection;
+}
+function loadRegionBoundariesForSavedRegions(){
+  if(!regionLayer||!countryFeatures.length)return;
+  const countryIds=[...new Set(entities("region").map(region=>region.parentId).filter(Boolean))];
+  countryIds.forEach(countryId=>{
+    if(regionBoundaryLoads.has(countryId))return;
+    const country=byId(countryId);
+    const countryFeature=country&&findCountryMapFeature(country);
+    if(!countryFeature)return;
+    const props=countryFeature.properties||{};
+    const iso2=String(props["ISO3166-1-Alpha-2"]||props.ISO_A2||props.iso_a2||"").toUpperCase();
+    const iso3=String(props["ISO3166-1-Alpha-3"]||props.ISO_A3||props.ADM0_A3||"").toUpperCase();
+    const request=iso2==="RU"
+      ? fetch("./data/russia-admin1.geojson").then(response=>{if(!response.ok)throw new Error("Russia regional data HTTP "+response.status);return response.json();})
+      : fetchRegionBoundaries(iso3);
+    const pending=request.then(collection=>{
+      collection.features.forEach(feature=>{
+        feature.properties={...(feature.properties||{}),_atlasCountryId:countryId};
+      });
+      if(collection.features.length)regionLayer.addData(collection);
+      regionLayer.setStyle(regionStyle);
+    }).catch(error=>{
+      regionBoundaryLoads.delete(countryId);
+      console.warn("MY ATLAS regional boundaries unavailable:",country.name||countryId,error);
+    });
+    regionBoundaryLoads.set(countryId,pending);
+  });
+}
+function updateMapStyles(){
+  if(countryLayer)countryLayer.setStyle(countryStyle);
+  if(regionLayer){
+    regionLayer.setStyle(regionStyle);
+    loadRegionBoundariesForSavedRegions();
+  }
+  updateCityMarkers();
+}
 function updateCityMarkers(){
   if(!cityLayer)return;cityLayer.clearLayers();
   entities("city").filter(x=>x.coordinates).forEach(city=>L.circleMarker([city.coordinates.lat,city.coordinates.lon],{radius:5,color:"#fff",weight:1.5,fillColor:"#385b4c",fillOpacity:1}).bindTooltip(nameOf(city)).addTo(cityLayer));
 }
 function countryClicked(feature) {
-  const name=featureName(feature), existing=atlas.entities.find(x=>x.type==="country" && norm(nameOf(x))===norm(name));
+  const name=featureName(feature);
+  const existing=atlas.entities.find(entity=>entity.type==="country"&&countryMatchesFeature(entity,feature,language));
   if(existing){openDetail(existing.id);return;}
-  if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code:null});$("entityName").value=name;}
+  const props=feature.properties||{};
+  const code=props["ISO3166-1-Alpha-2"]||props.ISO_A2||props.iso_a2||null;
+  if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code});$("entityName").value=name;}
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
 $("closeEntityDialog").addEventListener("click",closeEntityDialog);
