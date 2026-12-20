@@ -1,5 +1,5 @@
 function normalize(value){
-  return String(value||"").trim().toLocaleLowerCase().replace(/[ё]/g,"е").replace(/\\s+/g," ");
+  return String(value||"").trim().toLocaleLowerCase().replace(/[ё]/g,"е").replace(/\s+/g," ");
 }
 function entityNames(entity){
   const names=entity?.names||{};
