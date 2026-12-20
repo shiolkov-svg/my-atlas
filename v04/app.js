@@ -317,7 +317,7 @@ function deleteSelectedEntity() {
   const descendants=atlas.entities.filter(item=>{let parent=item.parentId;while(parent){if(parent===entity.id)return true;parent=byId(parent)?.parentId||null;}return false;}).length;
   const message=language==="ru"?"Удалить «"+nameOf(entity)+"»"+(descendants?" и вложенные объекты ("+descendants+")":"")+"? Это действие нельзя отменить.":"Delete “"+nameOf(entity)+"”"+(descendants?" and "+descendants+" nested objects":"")+"? This cannot be undone.";
   if(!confirm(message))return;
-  removeEntity(atlas,entity.id); selectedEntityId=null; closeTopDialog($("detailDialog")); persist();
+  removeEntity(atlas,entity.id); selectedEntityId=null; closeTopDialog($("detailDialog")); if(regionLayer){regionLayer.clearLayers();regionBoundaryLoads.clear();} persist();
 }
 function openDetail(id) {
   const entity=byId(id); if(!entity) return;
