@@ -5,9 +5,19 @@ function entityNames(entity){
   const names=entity?.names||{};
   return [names.local,names.international,...(names.aliases||[])].filter(Boolean).map(normalize);
 }
+export function countryIso2FromFeature(feature){
+  const props=feature?.properties||{};
+  const value=props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||props.SOV_A2||"";
+  return /^[A-Z]{2}$/i.test(String(value))?String(value).toUpperCase():null;
+}
+export function countryIso3FromFeature(feature){
+  const props=feature?.properties||{};
+  const value=props["ISO3166-1-Alpha-3"]||props.ISO_A3_EH||props.ISO_A3||props.iso_a3||props.ADM0_A3||props.SOV_A3||"";
+  return /^[A-Z]{3}$/i.test(String(value))?String(value).toUpperCase():null;
+}
 export function countryMatchesFeature(country,feature,language="ru"){
   const props=feature?.properties||{};
-  const code=String(props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||"").toUpperCase();
+  const code=countryIso2FromFeature(feature)||"";
   const entityCode=String(country?.countryCode||"").toUpperCase();
   if(code&&entityCode&&code===entityCode)return true;
   const knownNames=entityNames(country);
