@@ -20,7 +20,7 @@ const words = {
   ru: {
     eyebrow:"ВАШ ЛИЧНЫЙ АТЛАС",headline:"Мир, который вы открыли.",subhead:"Города, регионы, места и личные впечатления — на одной карте.",
     countries:"Стран",cities:"Городов",regions:"Регионов",notes:"Заметок",mapTitle:"КАРТА ПУТЕШЕСТВИЙ",mapCaption:"Нажмите на страну, чтобы открыть её карточку",hasRecords:"Есть записи",noRecords:"Пока пусто",
-    geography:"ВАША ГЕОГРАФИЯ",myPlaces:"Мои места",addRecord:"Добавить запись",empty:"Атлас пока пуст. Добавьте первую запись.",personalArchive:"ЛИЧНЫЙ АРХИВ",
+    geography:"ВАША ГЕОГРАФИЯ",myPlaces:"Мои места",addRecord:"Добавить запись",empty:"Атлас пока пуст. Добавьте первую запись.",personalArchive:"ЛИЧНЫЙ АРХИВ",allTypes:"Все объекты",allStatuses:"Все статусы",searchPlaceholder:"Найти страну, регион или город",noMatches:"Ничего не найдено. Измените поиск или фильтры.",showing:"Показано",of:"из",
     archiveHeadline:"Не только где вы были. Но и что запомнилось.",archiveText:"Добавляйте к странам, городам и отдельным местам заметки — впечатления, детали поездки и то, к чему захочется вернуться.",
     archiveTip:"У каждого объекта может быть несколько заметок.",newRecord:"НОВАЯ ЗАПИСЬ",addPlace:"Добавить место",type:"Тип записи",status:"Статус",name:"Название",country:"Страна",region:"Регион / область",city:"Город",
     findCity:"Найти город и регион",geoHint:"Поиск запускается только по нажатию.",visitDate:"Дата посещения",firstNote:"Первое впечатление (необязательно)",cancel:"Отмена",save:"Сохранить",
@@ -35,7 +35,7 @@ const words = {
   en: {
     eyebrow:"YOUR PERSONAL ATLAS",headline:"A world you have discovered.",subhead:"Cities, regions, places and personal impressions — on one map.",
     countries:"Countries",cities:"Cities",regions:"Regions",notes:"Notes",mapTitle:"TRAVEL MAP",mapCaption:"Select a country to open its card",hasRecords:"Has records",noRecords:"Not yet",
-    geography:"YOUR GEOGRAPHY",myPlaces:"My places",addRecord:"Add a record",empty:"Your atlas is empty. Add your first record.",personalArchive:"PERSONAL ARCHIVE",
+    geography:"YOUR GEOGRAPHY",myPlaces:"My places",addRecord:"Add a record",empty:"Your atlas is empty. Add your first record.",personalArchive:"PERSONAL ARCHIVE",allTypes:"All objects",allStatuses:"All statuses",searchPlaceholder:"Find a country, region or city",noMatches:"No matches. Change the search or filters.",showing:"Showing",of:"of",
     archiveHeadline:"Not only where you went, but what stayed with you.",archiveText:"Add notes to countries, cities and individual places — impressions, trip details and things worth remembering.",
     archiveTip:"Every object can have multiple notes.",newRecord:"NEW RECORD",addPlace:"Add a place",type:"Record type",status:"Status",name:"Name",country:"Country",region:"Region / state",city:"City",
     findCity:"Find city and region",geoHint:"Search starts only when you click.",visitDate:"Visit date",firstNote:"First impression (optional)",cancel:"Cancel",save:"Save",
@@ -89,6 +89,7 @@ function applyLanguage() {
   document.documentElement.lang = language;
   document.querySelectorAll("[data-i18n]").forEach(el => { const key = el.dataset.i18n; el.textContent = tr(key); });
   $("languageSelect").value = language;
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = tr(el.dataset.i18nPlaceholder); });
   $("entityType").options[0].text = language === "ru" ? "Страна" : "Country";
   $("entityType").options[1].text = language === "ru" ? "Регион / область" : "Region / state";
   $("entityType").options[2].text = language === "ru" ? "Город" : "City";
@@ -105,18 +106,25 @@ function render() {
   const list = $("entityList");
   const query = norm($("entitySearch")?.value || "");
   const typeFilter = $("entityFilter")?.value || "all";
-  const filtered = atlas.entities.filter(e => {
-    if (typeFilter !== "all" && e.type !== typeFilter) return false;
-    if (!query) return true;
-    const parent = byId(e.parentId), country = countryOf(e);
-    return [nameOf(e), e.names?.local, e.names?.international, ...(e.names?.aliases || []), parent && nameOf(parent), country && nameOf(country)]
-      .filter(Boolean).some(value => norm(value).includes(query));
-  }).sort((a,b) => {
+  const statusFilter = $("entityStatusFilter")?.value || "all";
+  const all = atlas.entities.slice().sort((a,b) => {
     const order = {country:0,region:1,city:2,place:3};
     return order[a.type]-order[b.type] || nameOf(a).localeCompare(nameOf(b), language);
   });
+  const filtered = all.filter(e => {
+    if (typeFilter !== "all" && e.type !== typeFilter) return false;
+    if (statusFilter !== "all" && e.status !== statusFilter) return false;
+    if (!query) return true;
+    const parent = byId(e.parentId), country = countryOf(e), region = getAncestor(e,"region");
+    const searchable = [nameOf(e), e.names?.local, e.names?.international, ...(e.names?.aliases || []),
+      parent && nameOf(parent), region && nameOf(region), country && nameOf(country),
+      ...(e.notes || []).map(note => note.text)].filter(Boolean);
+    return searchable.some(value => norm(value).includes(query));
+  });
+  $("entitySummary").textContent = atlas.entities.length
+    ? `${tr("showing")} ${filtered.length} ${tr("of")} ${all.length}` : "";
   if (!filtered.length) {
-    list.innerHTML = '<div class="empty-state">'+(atlas.entities.length ? (language==="ru"?"Ничего не найдено. Измените поиск или фильтр.":"No matches. Change the search or filter.") : tr("empty"))+'</div>';
+    list.innerHTML = '<div class="empty-state">'+(atlas.entities.length ? tr("noMatches") : tr("empty"))+'</div>';
     return;
   }
   const icons = {country:"◎",region:"⌁",city:"⌂",place:"✧"};
@@ -124,7 +132,7 @@ function render() {
     const parent = byId(e.parentId);
     const country = e.type === "country" ? null : countryOf(e);
     const detail = [parent && nameOf(parent), country && nameOf(country), e.visitDates?.[0]].filter(Boolean).join(" · ");
-    return '<div class="entity-row" data-entity="'+e.id+'"><div class="entity-icon">'+icons[e.type]+'</div><div class="entity-main"><strong>'+escapeHtml(nameOf(e))+'</strong><small>'+escapeHtml(tr(e.type+"Type"))+(detail ? " · "+escapeHtml(detail) : "")+'</small></div><span class="status status-'+escapeHtml(e.status)+'">'+escapeHtml(tr(e.status))+'</span></div>';
+    return '<button type="button" class="entity-row" data-entity="'+e.id+'"><span class="entity-icon" aria-hidden="true">'+icons[e.type]+'</span><span class="entity-main"><strong>'+escapeHtml(nameOf(e))+'</strong><small>'+escapeHtml(tr(e.type+"Type"))+(detail ? " · "+escapeHtml(detail) : "")+'</small></span><span class="status status-'+escapeHtml(e.status)+'">'+escapeHtml(tr(e.status))+'</span></button>';
   }).join("");
   list.querySelectorAll("[data-entity]").forEach(row=>row.addEventListener("click",()=>openDetail(row.dataset.entity)));
 }
@@ -487,6 +495,8 @@ $("cancelDuplicateBtn").addEventListener("click",()=>{pendingDuplicate=null;$("d
 $("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));
 $("deleteEntityBtn").addEventListener("click",deleteSelectedEntity);
 $("entitySearch").addEventListener("input",render);
+$("entityFilter").addEventListener("change",render);
+$("entityStatusFilter").addEventListener("change",render);
 $("entityFilter").addEventListener("change",render);
 $("detailStatus").addEventListener("change",e=>{
   const entity=byId(selectedEntityId); if(!entity)return;
