@@ -25,6 +25,11 @@ jobs:
       - name: Run data model tests
         working-directory: v04
         run: npm test
+      - name: Browser smoke test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node v04/browser-smoke.cjs
       - name: Prepare preview folder
         run: |
           mkdir -p package
@@ -39,7 +44,7 @@ jobs:
           }
           PORT=8000
           open "http://localhost:${PORT}"
-          python3 -m http.server "${PORT}"
+          python3 serve.py
           EOF
           chmod +x "package/Запустить MY ATLAS.command"
       - uses: actions/upload-artifact@v4
