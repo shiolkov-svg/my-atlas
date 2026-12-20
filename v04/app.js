@@ -1,4 +1,4 @@
-import { createEntity, addNote, updateNote, removeNote, importAtlas, exportAtlas } from "./data-model.js";
+import { createEntity, addNote, updateNote, removeNote, removeEntity, importAtlas, exportAtlas } from "./data-model.js";
 import { createLocalStorageAdapter } from "./storage.js";
 import { createNominatimProvider, toCityEntityFields } from "./geo-search.js";
 import { t, getDisplayName, getLanguage } from "./i18n.js";
@@ -103,13 +103,28 @@ function render() {
   $("regionCount").textContent = entities("region").length;
   $("noteCount").textContent = atlas.entities.reduce((n,x)=>n+x.notes.length,0);
   const list = $("entityList");
-  if (!atlas.entities.length) { list.innerHTML = '<div class="empty-state">'+tr("empty")+'</div>'; return; }
+  const query = norm($("entitySearch")?.value || "");
+  const typeFilter = $("entityFilter")?.value || "all";
+  const filtered = atlas.entities.filter(e => {
+    if (typeFilter !== "all" && e.type !== typeFilter) return false;
+    if (!query) return true;
+    const parent = byId(e.parentId), country = countryOf(e);
+    return [nameOf(e), e.names?.local, e.names?.international, ...(e.names?.aliases || []), parent && nameOf(parent), country && nameOf(country)]
+      .filter(Boolean).some(value => norm(value).includes(query));
+  }).sort((a,b) => {
+    const order = {country:0,region:1,city:2,place:3};
+    return order[a.type]-order[b.type] || nameOf(a).localeCompare(nameOf(b), language);
+  });
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state">'+(atlas.entities.length ? (language==="ru"?"Ничего не найдено. Измените поиск или фильтр.":"No matches. Change the search or filter.") : tr("empty"))+'</div>';
+    return;
+  }
   const icons = {country:"◎",region:"⌁",city:"⌂",place:"✧"};
-  list.innerHTML = atlas.entities.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(e => {
+  list.innerHTML = filtered.map(e => {
     const parent = byId(e.parentId);
-    const country = e.type === "country" ? null : getAncestor(e,"country");
+    const country = e.type === "country" ? null : countryOf(e);
     const detail = [parent && nameOf(parent), country && nameOf(country), e.visitDates?.[0]].filter(Boolean).join(" · ");
-    return '<div class="entity-row" data-entity="'+e.id+'"><div class="entity-icon">'+icons[e.type]+'</div><div class="entity-main"><strong>'+escapeHtml(nameOf(e))+'</strong><small>'+escapeHtml(tr(e.type+"Type"))+(detail ? " · "+escapeHtml(detail) : "")+'</small></div><span class="status">'+escapeHtml(tr(e.status))+'</span></div>';
+    return '<div class="entity-row" data-entity="'+e.id+'"><div class="entity-icon">'+icons[e.type]+'</div><div class="entity-main"><strong>'+escapeHtml(nameOf(e))+'</strong><small>'+escapeHtml(tr(e.type+"Type"))+(detail ? " · "+escapeHtml(detail) : "")+'</small></div><span class="status status-'+escapeHtml(e.status)+'">'+escapeHtml(tr(e.status))+'</span></div>';
   }).join("");
   list.querySelectorAll("[data-entity]").forEach(row=>row.addEventListener("click",()=>openDetail(row.dataset.entity)));
 }
@@ -289,10 +304,10 @@ function saveEntity(event) {
   persist();
   closeEntityDialog();
 }
-function openDetail(id) {
+function deleteSelectedEntity() {\n  const entity=byId(selectedEntityId); if(!entity)return;\n  const descendants=atlas.entities.filter(item=>{let parent=item.parentId;while(parent){if(parent===entity.id)return true;parent=byId(parent)?.parentId||null;}return false;}).length;\n  const message=language==="ru"?"Удалить «"+nameOf(entity)+"»"+(descendants?" и вложенные объекты ("+descendants+")":"")+"? Это действие нельзя отменить.":"Delete “"+nameOf(entity)+"”"+(descendants?" and "+descendants+" nested objects":"")+"? This cannot be undone.";\n  if(!confirm(message))return;\n  removeEntity(atlas,entity.id); selectedEntityId=null; closeTopDialog($("detailDialog")); persist();\n}\nfunction openDetail(id) {
   const entity=byId(id); if(!entity) return;
   selectedEntityId=id;
-  $("detailTitle").textContent=nameOf(entity);
+  $("detailTitle").textContent=nameOf(entity);\n  $("deleteEntityBtn").textContent=language==="ru"?"Удалить объект":"Delete object";
   const country=getAncestor(entity,"country"), parent=byId(entity.parentId);
   $("detailMeta").textContent=[tr(entity.type+"Type"),parent&&nameOf(parent),country&&nameOf(country),tr(entity.status)].filter(Boolean).join(" · ");
   $("detailStatus").value=entity.status || "none";
@@ -461,7 +476,7 @@ $("entityForm").addEventListener("submit",saveEntity);
 $("updateDuplicateBtn").addEventListener("click",applyDuplicateUpdate);
 $("openDuplicateBtn").addEventListener("click",()=>{if(!pendingDuplicate)return;const id=pendingDuplicate.entity.id;pendingDuplicate=null;$("duplicatePanel").hidden=true;closeEntityDialog();openDetail(id);});
 $("cancelDuplicateBtn").addEventListener("click",()=>{pendingDuplicate=null;$("duplicatePanel").hidden=true;});
-$("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));
+$("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));\n$("deleteEntityBtn").addEventListener("click",deleteSelectedEntity);\n$("entitySearch").addEventListener("input",render);\n$("entityFilter").addEventListener("change",render);
 $("detailStatus").addEventListener("change",e=>{
   const entity=byId(selectedEntityId); if(!entity)return;
   entity.status=e.target.value; entity.updatedAt=new Date().toISOString();
