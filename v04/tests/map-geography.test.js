@@ -26,3 +26,9 @@ test("region matching accepts geoBoundaries shapeName", () => {
   const feature={properties:{shapeName:"California",shapeISO:"USA-CA"}};
   assert.equal(regionMatchesFeature(region,feature),true);
 });
+
+test("country matching supports Natural Earth 1:110m properties", () => {
+  const country={countryCode:"US",names:{local:"США",international:"United States",aliases:[]}};
+  const feature={properties:{ADMIN:"United States of America",NAME:"United States",ISO_A2_EH:"US",ADM0_A3:"USA"}};
+  assert.equal(countryMatchesFeature(country,feature,"ru"),true);
+});
