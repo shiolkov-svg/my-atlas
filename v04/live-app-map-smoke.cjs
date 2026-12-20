@@ -46,7 +46,7 @@ const assert = require("node:assert/strict");
       );
       await route.fulfill({ response, body: injected });
     });
-    await page.goto("http://127.0.0.1:8767/", { waitUntil: "domcontentloaded" });
+    await page.goto("http://127.0.0.1:8767/index.html", { waitUntil: "domcontentloaded" });
     await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__atlasMap && window.__regionLayer, { timeout: 10000 });
