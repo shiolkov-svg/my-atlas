@@ -2,7 +2,7 @@ import { createEntity, addNote, updateNote, removeNote, importAtlas, exportAtlas
 import { createLocalStorageAdapter } from "./storage.js";
 import { createNominatimProvider, toCityEntityFields } from "./geo-search.js";
 import { t, getDisplayName, getLanguage } from "./i18n.js";
-import { countryMatchesFeature, regionMatchesFeature } from "./map-geography.js";
+import { countryMatchesFeature, countryIso2FromFeature, countryIso3FromFeature, regionMatchesFeature } from "./map-geography.js";
 
 const $ = id => document.getElementById(id);
 const storage = createLocalStorageAdapter();
@@ -388,8 +388,8 @@ function loadRegionBoundariesForSavedRegions(){
     const countryFeature=country&&findCountryMapFeature(country);
     if(!countryFeature)return;
     const props=countryFeature.properties||{};
-    const iso2=String(props["ISO3166-1-Alpha-2"]||props.ISO_A2||props.iso_a2||"").toUpperCase();
-    const iso3=String(props["ISO3166-1-Alpha-3"]||props.ISO_A3||props.ADM0_A3||"").toUpperCase();
+    const iso2=countryIso2FromFeature(countryFeature);
+    const iso3=countryIso3FromFeature(countryFeature);
     const request=iso2==="RU"
       ? fetch("./data/russia-admin1.geojson").then(response=>{if(!response.ok)throw new Error("Russia regional data HTTP "+response.status);return response.json();})
       : fetchRegionBoundaries(iso3);
@@ -423,7 +423,7 @@ function countryClicked(feature) {
   const existing=atlas.entities.find(entity=>entity.type==="country"&&countryMatchesFeature(entity,feature,language));
   if(existing){openDetail(existing.id);return;}
   const props=feature.properties||{};
-  const code=props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||null;
+  const code=countryIso2FromFeature(feature);
   if(confirm(tr("mapNoCountry"))){openEntityDialog("country",{name,code});$("entityName").value=name;}
 }
 $("addBtn").addEventListener("click",()=>openEntityDialog("city"));
