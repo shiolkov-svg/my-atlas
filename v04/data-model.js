@@ -79,7 +79,7 @@ export function updateNote(atlas, entityId, noteId, changes = {}) {
   return atlas;
 }
 
-export function removeNote(atlas, entityId, noteId) {
+export function removeEntity(atlas, entityId) {\n  const target = atlas.entities.find(x => x.id === entityId);\n  if (!target) throw new Error("Entity not found");\n  const removed = new Set([entityId]);\n  let changed = true;\n  while (changed) {\n    changed = false;\n    for (const entity of atlas.entities) {\n      if (entity.parentId && removed.has(entity.parentId) && !removed.has(entity.id)) {\n        removed.add(entity.id); changed = true;\n      }\n    }\n  }\n  atlas.entities = atlas.entities.filter(entity => !removed.has(entity.id));\n  atlas.updatedAt = now();\n  return [...removed];\n}\n\nexport function removeNote(atlas, entityId, noteId) {
   const entity = atlas.entities.find(x => x.id === entityId);
   if (!entity) throw new Error("Entity not found");
   entity.notes = entity.notes.filter(x => x.id !== noteId);
