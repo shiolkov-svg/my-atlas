@@ -38,15 +38,26 @@ function namesEquivalent(a,b){
   if(shortest<6)return false;
   return 1-editDistance(a,b)/Math.max(a.length,b.length)>=.84;
 }
+function firstValidCode(values, pattern){
+  for(const value of values){
+    const candidate=String(value??"").trim().toUpperCase();
+    if(pattern.test(candidate))return candidate;
+  }
+  return null;
+}
 export function countryIso2FromFeature(feature){
   const props=feature?.properties||{};
-  const value=props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||props.SOV_A2||"";
-  return /^[A-Z]{2}$/i.test(String(value))?String(value).toUpperCase():null;
+  return firstValidCode([
+    props["ISO3166-1-Alpha-2"],props.ISO_A2_EH,props.ISO_A2,props.iso_a2,
+    props.SOV_A2,props.POSTAL
+  ],/^[A-Z]{2}$/);
 }
 export function countryIso3FromFeature(feature){
   const props=feature?.properties||{};
-  const value=props["ISO3166-1-Alpha-3"]||props.ISO_A3_EH||props.ISO_A3||props.iso_a3||props.ADM0_A3||props.SOV_A3||"";
-  return /^[A-Z]{3}$/i.test(String(value))?String(value).toUpperCase():null;
+  return firstValidCode([
+    props["ISO3166-1-Alpha-3"],props.ISO_A3_EH,props.ISO_A3,props.iso_a3,
+    props.ADM0_A3,props.ADM0_ISO,props.SOV_A3,props.GU_A3
+  ],/^[A-Z]{3}$/);
 }
 export function countryMatchesFeature(country,feature,language="ru"){
   const props=feature?.properties||{};
