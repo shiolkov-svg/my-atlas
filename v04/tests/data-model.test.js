@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  emptyAtlas, createEntity, addNote, updateNote, removeNote,
+  emptyAtlas, createEntity, addNote, updateNote, removeNote, removeEntity,
   migrateV3ToV4, validateAtlas, exportAtlas, importAtlas
 } from "../data-model.js";
 import { t, getDisplayName } from "../i18n.js";
@@ -96,4 +96,23 @@ test("legacy non-ISO country labels are not treated as country codes", () => {
   }] });
   const country = atlas.entities.find(x => x.type === "country");
   assert.equal(country.countryCode, null);
+});
+
+test("removing a parent removes its nested geographic entities but preserves unrelated records", () => {
+  const atlas = emptyAtlas();
+  const country = createEntity("country", { name: "France" });
+  const region = createEntity("region", { name: "Île-de-France", parentId: country.id });
+  const city = createEntity("city", { name: "Paris", parentId: region.id });
+  const place = createEntity("place", { name: "Louvre", parentId: city.id });
+  const other = createEntity("country", { name: "Italy" });
+  atlas.entities.push(country, region, city, place, other);
+  const removed = removeEntity(atlas, region.id);
+  assert.equal(removed.length, 3);
+  assert.deepEqual(atlas.entities.map(x => x.id), [country.id, other.id]);
+  assert.doesNotThrow(() => validateAtlas(atlas));
+});
+
+test("removing a missing entity is rejected", () => {
+  const atlas = emptyAtlas();
+  assert.throws(() => removeEntity(atlas, "missing"), /Entity not found/);
 });
