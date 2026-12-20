@@ -1,7 +1,7 @@
 # MY ATLAS — map geography data
 
 ## Country outlines
-Country polygons are loaded from the public `datasets/geo-countries` GeoJSON dataset. The current file is served from the repository's `main` branch and uses the `name`, `ISO3166-1-Alpha-2`, and `ISO3166-1-Alpha-3` properties.
+Country polygons use the pinned Natural Earth 1:110m Admin 0 GeoJSON dataset. This generalized world-scale dataset is intentionally much lighter than the previous 1:10m country geometry and is rendered with Leaflet Canvas to reduce browser work during zoom and redraw. Matching supports Natural Earth's `ADMIN`, `NAME`, `ISO_A2_EH`, and `ADM0_A3` properties.
 
 ## Regional boundaries
 - Russia: bundled Natural Earth 1:50m administrative level 1 boundaries (`data/russia-admin1.geojson`). The bundled file includes 85 regional features and preserves Russian local names for matching.
