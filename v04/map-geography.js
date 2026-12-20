@@ -7,7 +7,7 @@ function entityNames(entity){
 }
 export function countryMatchesFeature(country,feature,language="ru"){
   const props=feature?.properties||{};
-  const code=String(props["ISO3166-1-Alpha-2"]||props.ISO_A2||props.iso_a2||"").toUpperCase();
+  const code=String(props["ISO3166-1-Alpha-2"]||props.ISO_A2_EH||props.ISO_A2||props.iso_a2||"").toUpperCase();
   const entityCode=String(country?.countryCode||"").toUpperCase();
   if(code&&entityCode&&code===entityCode)return true;
   const knownNames=entityNames(country);
