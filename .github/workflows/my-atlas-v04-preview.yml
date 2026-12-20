@@ -29,6 +29,18 @@ jobs:
           mkdir -p package
           cp -R v04 package/my-atlas-v04
           cp v04/PREVIEW.md package/START-HERE.md
+          cat > "package/Запустить MY ATLAS.command" <<'EOF'
+          #!/bin/bash
+          cd "$(dirname "$0")/my-atlas-v04" || {
+            echo "Не найдена папка приложения my-atlas-v04."
+            read -r -p "Нажмите Enter для закрытия"
+            exit 1
+          }
+          PORT=8000
+          open "http://localhost:${PORT}"
+          python3 -m http.server "${PORT}"
+          EOF
+          chmod +x "package/Запустить MY ATLAS.command"
       - uses: actions/upload-artifact@v4
         with:
           name: my-atlas-v04-preview
