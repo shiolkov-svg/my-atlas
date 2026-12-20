@@ -17,6 +17,16 @@ const assert = require("node:assert/strict");
       countryCode: item.code, status: "none"
     }));
   }
+  const california = createEntity("region", {
+    id: "region-ca", names: { local: "California", international: "California" },
+    parentId: "country-us", countryCode: "US", status: "none"
+  });
+  const sanFrancisco = createEntity("city", {
+    id: "city-sf", names: { local: "San Francisco", international: "San Francisco" },
+    parentId: california.id, countryCode: "US", status: "visited",
+    coordinates: { lat: 37.7749, lon: -122.4194 }
+  });
+  atlas.entities.push(california, sanFrancisco);
 
   const server = spawn("python3", ["-m", "http.server", "8767", "--bind", "127.0.0.1"], {
     cwd: __dirname, stdio: "ignore"
@@ -40,7 +50,7 @@ const assert = require("node:assert/strict");
         '<script type="module" src="./app.js"></script>',
         '<script>' +
           'const __originalGeoJSON=L.geoJSON;let __geoJSONCount=0;' +
-          'L.geoJSON=function(...args){const layer=__originalGeoJSON(...args);__geoJSONCount++;if(__geoJSONCount===2)window.__regionLayer=layer;return layer;};' +
+          'L.geoJSON=function(...args){const layer=__originalGeoJSON(...args);__geoJSONCount++;if(__geoJSONCount===1)window.__countryLayer=layer;if(__geoJSONCount===2)window.__regionLayer=layer;return layer;};' +
           'const __originalMap=L.map;L.map=function(...args){const map=__originalMap(...args);window.__atlasMap=map;return map;};' +
         '</script><script type="module" src="./app.js"></script>'
       );
@@ -60,6 +70,49 @@ const assert = require("node:assert/strict");
       return { total: window.__regionLayer.getLayers().length, counts };
     });
     console.log("REAL APP ADM1 LAYERS:", JSON.stringify(loaded));
+    const mapStyleSnapshot = () => page.evaluate(() => {
+      const country = window.__countryLayer.getLayers().find(layer => {
+        const p = layer.feature?.properties || {};
+        return [p.ISO_A2_EH,p.ISO_A2,p.iso_a2,p.SOV_A2].includes("US");
+      });
+      const region = window.__regionLayer.getLayers().find(layer => {
+        const p = layer.feature?.properties || {};
+        return [p.shapeName,p.shapeNameLocal,p.shapeNameEN,p.NAME_1,p.name].some(v => String(v || "").toLowerCase() === "california");
+      });
+      return {
+        country: country && { fillColor: country.options.fillColor, color: country.options.color },
+        region: region && { fillColor: region.options.fillColor, fillOpacity: region.options.fillOpacity, color: region.options.color }
+      };
+    });
+    let styles = await mapStyleSnapshot();
+    assert.ok(styles.country && styles.region, "Could not locate real USA and California polygons");
+    assert.equal(styles.country.fillColor, "#e7ede8", "A visited city must not fill its whole country");
+    assert.equal(styles.region.fillOpacity, 0, "A visited city must not fill its whole region");
+    console.log("PASS CITY-ONLY MAP STYLE:", JSON.stringify(styles));
+
+    // A visited region fills that region only, not the containing country.
+    atlas.entities.find(item => item.id === "region-ca").status = "visited";
+    await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
+    styles = await mapStyleSnapshot();
+    assert.equal(styles.region.fillColor, "#668a78", "Visited region polygon should be filled");
+    assert.equal(styles.country.fillColor, "#e7ede8", "Visited region must not fill whole country");
+    console.log("PASS REGION-ONLY MAP STYLE:", JSON.stringify(styles));
+
+    // A visited country fills the country, while an unvisited region remains unfilled.
+    atlas.entities.find(item => item.id === "country-us").status = "visited";
+    atlas.entities.find(item => item.id === "region-ca").status = "none";
+    atlas.entities.find(item => item.id === "city-sf").status = "none";
+    await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
+    styles = await mapStyleSnapshot();
+    assert.equal(styles.country.fillColor, "#668a78", "Visited country polygon should be filled");
+    assert.equal(styles.region.fillOpacity, 0, "Visited country must not mark every region visited");
+    console.log("PASS COUNTRY-ONLY MAP STYLE:", JSON.stringify(styles));
+
+
     for (const item of countries) {
       assert.ok(loaded.counts[item.id] > 0, `No real ADM1 polygons loaded for ${item.name}`);
     }
