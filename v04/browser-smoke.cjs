@@ -46,12 +46,14 @@ const { spawn } = require("node:child_process");
     page.route("https://www.geoboundaries.org/api/current/gbOpen/TST/ADM1/", route =>
       route.fulfill({
         status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
         body: JSON.stringify({ simplifiedGeometryGeoJSON: "https://test-fixtures.local/testland-adm1.geojson" })
       })
     );
     page.route("https://test-fixtures.local/testland-adm1.geojson", route =>
       route.fulfill({
         status: 200, contentType: "application/geo+json",
+        headers: { "access-control-allow-origin": "*" },
         body: JSON.stringify({
           type: "FeatureCollection",
           features: [{
