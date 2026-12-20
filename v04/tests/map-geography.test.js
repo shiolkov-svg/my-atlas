@@ -32,3 +32,10 @@ test("country matching supports Natural Earth 1:110m properties", () => {
   const feature={properties:{ADMIN:"United States of America",NAME:"United States",ISO_A2_EH:"US",ADM0_A3:"USA"}};
   assert.equal(countryMatchesFeature(country,feature,"ru"),true);
 });
+
+test("Natural Earth ISO helper fields select the local Russia region dataset", async () => {
+  const { countryIso2FromFeature, countryIso3FromFeature } = await import("../map-geography.js");
+  const russia={properties:{ADMIN:"Russia",ISO_A2_EH:"RU",ADM0_A3:"RUS"}};
+  assert.equal(countryIso2FromFeature(russia),"RU");
+  assert.equal(countryIso3FromFeature(russia),"RUS");
+});
