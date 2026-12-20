@@ -314,7 +314,8 @@ function deleteSelectedEntity() {
 function openDetail(id) {
   const entity=byId(id); if(!entity) return;
   selectedEntityId=id;
-  $("detailTitle").textContent=nameOf(entity);\n  $("deleteEntityBtn").textContent=language==="ru"?"Удалить объект":"Delete object";
+  $("detailTitle").textContent=nameOf(entity);
+  $("deleteEntityBtn").textContent=language==="ru"?"Удалить объект":"Delete object";
   const country=getAncestor(entity,"country"), parent=byId(entity.parentId);
   $("detailMeta").textContent=[tr(entity.type+"Type"),parent&&nameOf(parent),country&&nameOf(country),tr(entity.status)].filter(Boolean).join(" · ");
   $("detailStatus").value=entity.status || "none";
@@ -483,7 +484,10 @@ $("entityForm").addEventListener("submit",saveEntity);
 $("updateDuplicateBtn").addEventListener("click",applyDuplicateUpdate);
 $("openDuplicateBtn").addEventListener("click",()=>{if(!pendingDuplicate)return;const id=pendingDuplicate.entity.id;pendingDuplicate=null;$("duplicatePanel").hidden=true;closeEntityDialog();openDetail(id);});
 $("cancelDuplicateBtn").addEventListener("click",()=>{pendingDuplicate=null;$("duplicatePanel").hidden=true;});
-$("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));\n$("deleteEntityBtn").addEventListener("click",deleteSelectedEntity);\n$("entitySearch").addEventListener("input",render);\n$("entityFilter").addEventListener("change",render);
+$("closeDetailDialog").addEventListener("click",()=>closeTopDialog($("detailDialog")));
+$("deleteEntityBtn").addEventListener("click",deleteSelectedEntity);
+$("entitySearch").addEventListener("input",render);
+$("entityFilter").addEventListener("change",render);
 $("detailStatus").addEventListener("change",e=>{
   const entity=byId(selectedEntityId); if(!entity)return;
   entity.status=e.target.value; entity.updatedAt=new Date().toISOString();
