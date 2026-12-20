@@ -185,31 +185,47 @@ function mergeEntityNames(entity, selectedNames, fallbackName) {
 function applyDuplicateUpdate() {
   if (!pendingDuplicate) return;
   const { entity, type, name, country, regionName, cityName, code, geoData, status, visitDate, note } = pendingDuplicate;
-  if (type === "region" && country) entity.parentId = country.id;
-  if (type === "city" && country && regionName) {
-    const region = ensureRegion(country, regionName, code);
-    entity.parentId = region.id;
+  try {
+    if (!entity || !atlas.entities.some(item => item.id === entity.id)) {
+      throw new Error("Запись для обновления не найдена в атласе.");
+    }
+    if (!Array.isArray(entity.visitDates)) entity.visitDates = [];
+    if (!Array.isArray(entity.notes)) entity.notes = [];
+
+    if (type === "region" && country) entity.parentId = country.id;
+    if (type === "city" && country && regionName) {
+      const region = ensureRegion(country, regionName, code);
+      entity.parentId = region.id;
+    }
+    if (type === "place" && country && cityName) {
+      const region = regionName ? ensureRegion(country, regionName, code) : null;
+      const city = ensureCity(region || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
+      entity.parentId = city?.id || (region || country).id;
+    }
+    mergeEntityNames(entity, type === "city" ? geoData?.names : null, name);
+    if (code && !entity.countryCode) entity.countryCode = code;
+    if (geoData?.coordinates) entity.coordinates = geoData.coordinates;
+    if (visitDate && !entity.visitDates.includes(visitDate)) entity.visitDates.push(visitDate);
+    entity.visitDates.sort();
+    if (entity.status === "none" && status !== "none") entity.status = status;
+    if (visitDate && entity.status === "none") entity.status = "visited";
+    entity.updatedAt = new Date().toISOString();
+    if (note && !entity.notes.some(item => norm(item.text) === norm(note))) {
+      addNote(atlas, entity.id, note, visitDate || null);
+    }
+
+    const id = entity.id;
+    persist();
+    pendingDuplicate = null;
+    $("duplicatePanel").hidden = true;
+    closeEntityDialog();
+    openDetail(id);
+  } catch (error) {
+    console.error("MY ATLAS duplicate update failed:", error);
+    $("formError").textContent = language === "ru"
+      ? "Не удалось обновить запись. Данные не закрыты — попробуйте ещё раз."
+      : "Could not update the record. Your data is still here — please try again.";
   }
-  if (type === "place" && country && cityName) {
-    const region = regionName ? ensureRegion(country, regionName, code) : null;
-    const city = ensureCity(region || country, cityName, code, geoData?.coordinates || null, geoData?.names || null);
-    entity.parentId = city?.id || (region || country).id;
-  }
-  mergeEntityNames(entity, type === "city" ? geoData?.names : null, name);
-  if (code && !entity.countryCode) entity.countryCode = code;
-  if (geoData?.coordinates) entity.coordinates = geoData.coordinates;
-  if (visitDate && !entity.visitDates.includes(visitDate)) entity.visitDates.push(visitDate);
-  entity.visitDates.sort();
-  if (entity.status === "none" && status !== "none") entity.status = status;
-  if (visitDate && entity.status === "none") entity.status = "visited";
-  entity.updatedAt = new Date().toISOString();
-  if (note && !entity.notes.some(item => norm(item.text) === norm(note))) addNote(atlas, entity.id, note, visitDate || null);
-  const id = entity.id;
-  pendingDuplicate = null;
-  $("duplicatePanel").hidden = true;
-  persist();
-  closeEntityDialog();
-  openDetail(id);
 }
 function saveEntity(event) {
   event.preventDefault();
