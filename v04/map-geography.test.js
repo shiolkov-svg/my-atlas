@@ -25,3 +25,19 @@ test("country ISO code remains authoritative across localized names", () => {
   const feature = { properties: { ISO_A2: "FR", ADMIN: "France" } };
   assert.equal(countryMatchesFeature(country, feature, "ru"), true);
 });
+
+test("skips invalid Natural Earth ISO sentinels and falls back to valid ADM codes", async () => {
+  const { countryIso2FromFeature, countryIso3FromFeature } = await import("./map-geography.js");
+  const feature = { properties: {
+    ISO_A2_EH: "-99", ISO_A2: "US",
+    ISO_A3_EH: "-99", ISO_A3: "-99", ADM0_A3: "USA"
+  } };
+  assert.equal(countryIso2FromFeature(feature), "US");
+  assert.equal(countryIso3FromFeature(feature), "USA");
+});
+
+test("uses ADM0_ISO and sovereign codes when primary fields are absent", async () => {
+  const { countryIso3FromFeature } = await import("./map-geography.js");
+  assert.equal(countryIso3FromFeature({properties:{ADM0_ISO:"DEU"}}), "DEU");
+  assert.equal(countryIso3FromFeature({properties:{SOV_A3:"RUS"}}), "RUS");
+});
