@@ -20,6 +20,7 @@ jobs:
           node --check v04/data-model.js
           node --check v04/storage.js
           node --check v04/geo-search.js
+          node --check v04/map-geography.js
           node --check v04/i18n.js
       - name: Run data model tests
         working-directory: v04
