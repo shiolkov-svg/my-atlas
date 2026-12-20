@@ -293,7 +293,8 @@ function countryStyle(feature) {
     const matchesName=names.includes(mapName);
     const matchesCode=mapCode && country.countryCode && String(country.countryCode).toUpperCase()===mapCode;
     const hasVisitedChild=atlas.entities.some(child=>child.id!==country.id && getAncestor(child,"country")?.id===country.id && child.status==="visited");
-    return country.status==="visited" || hasVisitedChild || matchesName && (country.status==="visited" || hasVisitedChild) || matchesCode && (country.status==="visited" || hasVisitedChild);
+    const matchesCountry=matchesName || Boolean(matchesCode);
+    return matchesCountry && (country.status==="visited" || hasVisitedChild);
   });
   return {color:"#c8d2cc",weight:.7,fillColor:found?"#668a78":"#e7ede8",fillOpacity:1};
 }
