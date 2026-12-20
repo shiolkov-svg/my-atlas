@@ -385,17 +385,23 @@ function regionStyle(feature){
 }
 async function fetchRegionBoundaries(iso3){
   if(!iso3) throw new Error("Country ISO-3 code is missing");
-  const metadataResponse=await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${encodeURIComponent(iso3)}/ADM1/`);
-  if(metadataResponse.status===404) return {type:"FeatureCollection",features:[]};
-  if(!metadataResponse.ok) throw new Error("geoBoundaries metadata HTTP "+metadataResponse.status);
-  const metadata=await metadataResponse.json();
-  const geometryUrl=metadata.simplifiedGeometryGeoJSON||metadata.gjDownloadURL;
-  if(!geometryUrl) return {type:"FeatureCollection",features:[]};
-  const geometryResponse=await fetch(geometryUrl);
-  if(!geometryResponse.ok) throw new Error("Regional boundaries HTTP "+geometryResponse.status);
-  const collection=await geometryResponse.json();
-  if(!Array.isArray(collection.features)) throw new Error("Invalid regional boundary data");
-  return collection;
+  // Open boundaries are preferred; humanitarian boundaries are a fallback for
+  // countries whose ADM1 dataset is not published in the open collection.
+  for(const collectionName of ["gbOpen","gbHumanitarian"]){
+    const metadataResponse=await fetch(`https://www.geoboundaries.org/api/current/${collectionName}/${encodeURIComponent(iso3)}/ADM1/`);
+    if(metadataResponse.status===404) continue;
+    if(!metadataResponse.ok) throw new Error("geoBoundaries metadata HTTP "+metadataResponse.status);
+    const metadata=await metadataResponse.json();
+    const geometryUrl=metadata.simplifiedGeometryGeoJSON||metadata.gjDownloadURL;
+    if(!geometryUrl) continue;
+    const geometryResponse=await fetch(geometryUrl);
+    if(!geometryResponse.ok) throw new Error("Regional boundaries HTTP "+geometryResponse.status);
+    const collection=await geometryResponse.json();
+    if(!Array.isArray(collection.features)) throw new Error("Invalid regional boundary data");
+    if(collection.features.length) return collection;
+  }
+  console.info("MY ATLAS: no ADM1 boundary dataset available for",iso3);
+  return {type:"FeatureCollection",features:[]};
 }
 function loadRegionBoundariesForSavedRegions(){
   if(!regionLayer||!countryFeatures.length)return;
