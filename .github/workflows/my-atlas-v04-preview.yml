@@ -30,6 +30,8 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node v04/browser-smoke.cjs
+      - name: Test real ADM1 sources in browser
+        run: node v04/live-geography-smoke.cjs
       - name: Prepare preview folder
         run: |
           mkdir -p package
