@@ -103,7 +103,7 @@ const assert = require("node:assert/strict");
       });
       return {
         country: country && { fillColor: country.options.fillColor, color: country.options.color },
-        region: region && { fillColor: region.options.fillColor, fillOpacity: region.options.fillOpacity, color: region.options.color }
+        region: region && { fillColor: region.options.fillColor, fillOpacity: region.options.fillOpacity, color: region.options.color, properties: region.feature?.properties }
       };
     }, { countryCode, regionName });
 
