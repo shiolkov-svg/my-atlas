@@ -9,7 +9,8 @@ const assert = require("node:assert/strict");
     { id: "country-us", code: "US", name: "United States" },
     { id: "country-de", code: "DE", name: "Germany" },
     { id: "country-fr", code: "FR", name: "France" },
-    { id: "country-uz", code: "UZ", name: "Uzbekistan" }
+    { id: "country-uz", code: "UZ", name: "Uzbekistan" },
+    { id: "country-au", code: "AU", name: "Australia" }
   ];
   for (const item of countries) {
     atlas.entities.push(createEntity("country", {
@@ -27,6 +28,25 @@ const assert = require("node:assert/strict");
     coordinates: { lat: 37.7749, lon: -122.4194 }
   });
   atlas.entities.push(california, sanFrancisco);
+  const regionalCases = [
+    { countryId: "country-de", countryCode: "DE", regionId: "region-by", region: "Bavaria", cityId: "city-munich", city: "Munich", lat: 48.1372, lon: 11.5756 },
+    { countryId: "country-fr", countryCode: "FR", regionId: "region-idf", region: "Île-de-France", cityId: "city-paris", city: "Paris", lat: 48.8566, lon: 2.3522 },
+    { countryId: "country-uz", countryCode: "UZ", regionId: "region-sam", region: "Samarqand", cityId: "city-sam", city: "Samarkand", lat: 39.6542, lon: 66.9597 },
+    { countryId: "country-au", countryCode: "AU", regionId: "region-vic", region: "Victoria", cityId: "city-mel", city: "Melbourne", lat: -37.8136, lon: 144.9631 }
+  ];
+  for (const item of regionalCases) {
+    atlas.entities.push(
+      createEntity("region", {
+        id: item.regionId, names: { local: item.region, international: item.region },
+        parentId: item.countryId, countryCode: item.countryCode, status: "none"
+      }),
+      createEntity("city", {
+        id: item.cityId, names: { local: item.city, international: item.city },
+        parentId: item.regionId, countryCode: item.countryCode, status: "visited",
+        coordinates: { lat: item.lat, lon: item.lon }
+      })
+    );
+  }
 
   const server = spawn("python3", ["-m", "http.server", "8767", "--bind", "127.0.0.1"], {
     cwd: __dirname, stdio: "ignore"
@@ -70,47 +90,65 @@ const assert = require("node:assert/strict");
       return { total: window.__regionLayer.getLayers().length, counts };
     });
     console.log("REAL APP ADM1 LAYERS:", JSON.stringify(loaded));
-    const mapStyleSnapshot = () => page.evaluate(() => {
+    const mapStyleSnapshot = (countryCode, regionName) => page.evaluate(({ countryCode, regionName }) => {
       const country = window.__countryLayer.getLayers().find(layer => {
         const p = layer.feature?.properties || {};
-        return [p.ISO_A2_EH,p.ISO_A2,p.iso_a2,p.SOV_A2].includes("US");
+        return [p.ISO_A2_EH,p.ISO_A2,p.iso_a2,p.SOV_A2,p.POSTAL].includes(countryCode);
       });
+      const normalize = value => String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
       const region = window.__regionLayer.getLayers().find(layer => {
         const p = layer.feature?.properties || {};
-        return [p.shapeName,p.shapeNameLocal,p.shapeNameEN,p.NAME_1,p.name].some(v => String(v || "").toLowerCase() === "california");
+        return [p.name,p.name_local,p.name_ru,p.name_en,p.shapeName,p.shapeNameLocal,p.shapeNameAlt,p.shapeNameEN,p.NAME_1,p.NAME_2]
+          .some(value => normalize(value) === normalize(regionName));
       });
       return {
         country: country && { fillColor: country.options.fillColor, color: country.options.color },
         region: region && { fillColor: region.options.fillColor, fillOpacity: region.options.fillOpacity, color: region.options.color }
       };
-    });
-    let styles = await mapStyleSnapshot();
-    assert.ok(styles.country && styles.region, "Could not locate real USA and California polygons");
-    assert.equal(styles.country.fillColor, "#e7ede8", "A visited city must not fill its whole country");
-    assert.equal(styles.region.fillOpacity, 0, "A visited city must not fill its whole region");
-    console.log("PASS CITY-ONLY MAP STYLE:", JSON.stringify(styles));
+    }, { countryCode, regionName });
 
-    // A visited region fills that region only, not the containing country.
-    atlas.entities.find(item => item.id === "region-ca").status = "visited";
-    await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
-    styles = await mapStyleSnapshot();
-    assert.equal(styles.region.fillColor, "#668a78", "Visited region polygon should be filled");
-    assert.equal(styles.country.fillColor, "#e7ede8", "Visited region must not fill whole country");
-    console.log("PASS REGION-ONLY MAP STYLE:", JSON.stringify(styles));
+    const statusCases = [
+      { countryId: "country-us", countryCode: "US", regionId: "region-ca", regionName: "California", cityId: "city-sf" },
+      ...regionalCases.map(item => ({
+        countryId: item.countryId, countryCode: item.countryCode,
+        regionId: item.regionId, regionName: item.region, cityId: item.cityId
+      }))
+    ];
+    for (const item of statusCases) {
+      // City-only: neither parent polygon is filled.
+      for (const entity of atlas.entities) if ([item.countryId,item.regionId,item.cityId].includes(entity.id)) entity.status = "none";
+      atlas.entities.find(entity => entity.id === item.cityId).status = "visited";
+      await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
+      let styles = await mapStyleSnapshot(item.countryCode, item.regionName);
+      assert.ok(styles.country && styles.region, `Could not locate ${item.countryCode}/${item.regionName} real polygons`);
+      assert.equal(styles.country.fillColor, "#e7ede8", `${item.countryCode}: city-only must not fill country`);
+      assert.equal(styles.region.fillOpacity, 0, `${item.countryCode}: city-only must not fill region`);
+      console.log(`PASS ${item.countryCode} CITY-ONLY:`, JSON.stringify(styles));
 
-    // A visited country fills the country, while an unvisited region remains unfilled.
-    atlas.entities.find(item => item.id === "country-us").status = "visited";
-    atlas.entities.find(item => item.id === "region-ca").status = "none";
-    atlas.entities.find(item => item.id === "city-sf").status = "none";
-    await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
-    styles = await mapStyleSnapshot();
-    assert.equal(styles.country.fillColor, "#668a78", "Visited country polygon should be filled");
-    assert.equal(styles.region.fillOpacity, 0, "Visited country must not mark every region visited");
-    console.log("PASS COUNTRY-ONLY MAP STYLE:", JSON.stringify(styles));
+      // Region-only: only the selected region is filled.
+      atlas.entities.find(entity => entity.id === item.cityId).status = "none";
+      atlas.entities.find(entity => entity.id === item.regionId).status = "visited";
+      await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
+      styles = await mapStyleSnapshot(item.countryCode, item.regionName);
+      assert.equal(styles.region.fillColor, "#668a78", `${item.countryCode}: visited region polygon should be filled`);
+      assert.equal(styles.country.fillColor, "#e7ede8", `${item.countryCode}: region-only must not fill country`);
+      console.log(`PASS ${item.countryCode} REGION-ONLY:`, JSON.stringify(styles));
+
+      // Country-only: the country is filled, but the region remains unvisited.
+      atlas.entities.find(entity => entity.id === item.regionId).status = "none";
+      atlas.entities.find(entity => entity.id === item.countryId).status = "visited";
+      await page.evaluate(data => localStorage.setItem("my-atlas-data-v04", JSON.stringify(data)), atlas);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__regionLayer && window.__regionLayer.getLayers().length >= 90, { timeout: 45000 });
+      styles = await mapStyleSnapshot(item.countryCode, item.regionName);
+      assert.equal(styles.country.fillColor, "#668a78", `${item.countryCode}: visited country polygon should be filled`);
+      assert.equal(styles.region.fillOpacity, 0, `${item.countryCode}: country-only must not mark region visited`);
+      console.log(`PASS ${item.countryCode} COUNTRY-ONLY:`, JSON.stringify(styles));
+    }
 
 
     for (const item of countries) {
@@ -121,7 +159,8 @@ const assert = require("node:assert/strict");
       { country: "United States", lat: 36.7, lon: -119.5 },
       { country: "Germany", lat: 48.9, lon: 11.4 },
       { country: "France", lat: 48.85, lon: 2.35 },
-      { country: "Uzbekistan", lat: 39.65, lon: 66.96 }
+      { country: "Uzbekistan", lat: 39.65, lon: 66.96 },
+      { country: "Australia", lat: -37.8136, lon: 144.9631 }
     ];
     for (const target of clicks) {
       await page.evaluate(({ lat, lon }) => window.__atlasMap.setView([lat, lon], 7, { animate: false }), target);
@@ -139,7 +178,7 @@ const assert = require("node:assert/strict");
       await page.locator("#closeDetailDialog").click();
     }
     assert.deepEqual(errors, [], "Browser JavaScript errors occurred");
-    console.log("PASS: real app loaded and selected ADM1 polygons for USA, Germany, France and Uzbekistan");
+    console.log("PASS: real app loaded and selected ADM1 polygons for USA, Germany, France, Uzbekistan and Australia");
   } finally {
     await browser.close();
     server.kill();
