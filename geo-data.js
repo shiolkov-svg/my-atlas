@@ -26,6 +26,14 @@
       .find(value => /^[A-Z]{3}$/.test(value) && value !== '-99') || null;
   }
 
+  function getCountryISO2(properties = {}) {
+    const candidates = [
+      properties['ISO3166-1-Alpha-2'], properties.ISO_A2, properties.ISO_A2_EH
+    ];
+    return candidates.map(value => String(value || '').trim().toUpperCase())
+      .find(value => /^[A-Z]{2}$/.test(value) && value !== '-99') || null;
+  }
+
   async function loadADM1(countryCode, options = {}) {
     const code = countryISO3(countryCode);
     if (!code) throw new Error('Для загрузки регионов нужен код страны ISO-3.');
@@ -137,5 +145,5 @@
     return feature && feature.properties ? feature.properties.__myAtlasName || 'Регион' : 'Регион';
   }
 
-  window.MyAtlasGeo = Object.freeze({ loadADM1, findRegion, findRegionsAt, getRegionName, getCountryISO3, norm });
+  window.MyAtlasGeo = Object.freeze({ loadADM1, findRegion, findRegionsAt, getRegionName, getCountryISO3, getCountryISO2, norm });
 })();
