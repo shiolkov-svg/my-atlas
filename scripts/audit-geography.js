@@ -6,14 +6,14 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const COUNTRIES_URL = 'https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson';
+const COUNTRIES_URL = 'https://raw.githubusercontent.com/datasets/geo-countries/main/data/countries.geojson';
 const API_ROOT = 'https://www.geoboundaries.org/api/current/gbOpen';
 const LEVELS = ['ADM1', 'ADM2', 'ADM3'];
 const CONCURRENCY = 4;
 const TIMEOUT_MS = 20000;
 
 function iso3(properties = {}) {
-  const candidates = [properties.ISO_A3, properties.ADM0_A3, properties.iso_a3, properties.ISO_A3_EH, properties.SOV_A3];
+  const candidates = [properties['ISO3166-1-Alpha-3'], properties.ISO_A3, properties.ADM0_A3, properties.iso_a3, properties.ISO_A3_EH, properties.SOV_A3];
   return candidates.map(v => String(v || '').trim().toUpperCase())
     .find(v => /^[A-Z]{3}$/.test(v) && v !== '-99') || null;
 }
