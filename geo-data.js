@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const API = 'https://www.geoboundaries.org/api/current/gbOpen/';
-  const CACHE_PREFIX = 'my-atlas-geo-adm1-v1:';
+  const CACHE_PREFIX = 'my-atlas-geo-adm1-v2:';
   const memory = new Map();
 
   const norm = value => String(value || '').normalize('NFKD')
@@ -42,7 +42,7 @@
     const memoryKey = code + ':' + adminLevel;
     const cacheKey = adminLevel === 'ADM1'
       ? CACHE_PREFIX + code
-      : 'my-atlas-geo-' + adminLevel.toLowerCase() + '-v1:' + code;
+      : 'my-atlas-geo-' + adminLevel.toLowerCase() + '-v2:' + code;
     if (!options.refresh && memory.has(memoryKey)) return memory.get(memoryKey);
 
     if (!options.refresh) {
