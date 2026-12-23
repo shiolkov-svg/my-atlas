@@ -76,6 +76,12 @@
   <dialog id="countryDialog" class="dialog country-dialog">
     <div class="dialog-head"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" id="closeCountryDialog" aria-label="Закрыть">×</button></div>
     <p class="country-status" id="countryStatus">Пока нет записей в этой стране.</p>
+    <section class="city-search">
+      <label for="citySearchInput">Найти посещённый город</label>
+      <input id="citySearchInput" type="search" autocomplete="off" placeholder="Введите название города…" />
+      <div id="citySearchResults" class="city-search-results" aria-live="polite"></div>
+      <p class="search-attribution">Поиск: Photon · OpenStreetMap</p>
+    </section>
     <div id="countryPlacesList" class="country-places-list"></div>
     <div class="country-actions">
       <button class="secondary-btn" id="addCountryRegionBtn">＋ Регион</button>
