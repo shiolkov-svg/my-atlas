@@ -143,3 +143,22 @@ test('extracts ISO-2 for country-scoped geocoding', () => {
   assert.equal(api.getCountryISO2({ ISO_A2: 'US' }), 'US');
   assert.equal(api.getCountryISO2({ 'ISO3166-1-Alpha-2': '-99' }), null);
 });
+
+test('loads ADM2 independently and annotates the administrative level', async () => {
+  const { api, calls } = makeGeoModule({ responses: [
+    { body: { simplifiedGeometryGeoJSON: 'https://data.example/de-adm2.geojson', boundarySource: 'test-source' } },
+    { body: { type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: { shapeName: 'Berlin District' }, geometry: { type: 'Polygon', coordinates: [] } }
+    ] } }
+  ] });
+  const result = await api.loadAdminLevel('DEU', 'ADM2');
+  assert.equal(calls[0], 'https://www.geoboundaries.org/api/current/gbOpen/DEU/ADM2/');
+  assert.equal(result.features[0].properties.__myAtlasLevel, 'ADM2');
+  assert.equal(api.getRegionName(result.features[0]), 'Berlin District');
+});
+
+test('rejects unsupported administrative levels', async () => {
+  const { api, calls } = makeGeoModule({ responses: [] });
+  await assert.rejects(api.loadAdminLevel('DEU', 'ADM4'), /ADM1–ADM3/);
+  assert.equal(calls.length, 0);
+});
