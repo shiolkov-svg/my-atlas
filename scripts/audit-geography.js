@@ -164,10 +164,16 @@ async function checkLevel(code, level, includeGeometry = false) {
         checkedAt: new Date().toISOString()
       };
       if (includeGeometry && geometryURL) {
-        const geometry = await getJSON(geometryURL);
-        record.geometryCheck = geometry.ok
-          ? inspectGeometry(geometry.body)
-          : { downloaded:false, status:geometry.status || null, error:geometry.error || null };
+        let geometry = null;
+        for (let geometryAttempt = 0; geometryAttempt < 3; geometryAttempt++) {
+          geometry = await getJSON(geometryURL);
+          if (geometry.ok) break;
+          if (geometry.status === 404) break;
+          await new Promise(resolve => setTimeout(resolve, 750 * (geometryAttempt + 1)));
+        }
+        record.geometryCheck = geometry && geometry.ok
+          ? { downloaded: true, ...inspectGeometry(geometry.body) }
+          : { downloaded: false, status: geometry && geometry.status || null, error: geometry && geometry.error || null };
       }
       return record;
     }
