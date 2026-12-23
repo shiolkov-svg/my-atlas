@@ -83,6 +83,8 @@ async function showCountryRegions(country, level = selectedAdminLevel) {
     const geo = await window.MyAtlasGeo.loadAdminLevel(country.code, 'ADM' + level);
     if (token !== regionRequestToken || !selectedCountry || selectedCountry.code !== country.code) return;
     selectedCountryGeo = geo;
+    const sourceMeta = geo.features[0] && geo.features[0].properties || {};
+    $('countryGeoInfo').textContent = [sourceMeta.__myAtlasSource, sourceMeta.__myAtlasLicense, sourceMeta.__myAtlasYear].filter(Boolean).join(' · ') || 'Источник: geoBoundaries';
     regionLayer = L.geoJSON(geo, {
       style: styleRegion,
       onEachFeature: (feature, layer) => layer.on({
@@ -95,6 +97,7 @@ async function showCountryRegions(country, level = selectedAdminLevel) {
   } catch (error) {
     if (token === regionRequestToken) {
       selectedCountryGeo = null;
+      $('countryGeoInfo').textContent = 'Источник границ недоступен для выбранного уровня.';
       hint.textContent = 'Регионы этой страны пока не удалось загрузить: ' + error.message;
     }
   }
@@ -280,6 +283,7 @@ function openCountry(feature) {
   $('citySearchResults').textContent = '';
   currentCityResults = [];
   $('countryTitle').textContent = selectedCountry.name;
+  $('countryGeoInfo').textContent = 'Загружаем сведения об источнике границ…';
   renderCountryDialog();
   countryDialog.showModal();
 }
