@@ -2,7 +2,7 @@ const STORAGE_KEY = 'my-atlas-data-v02';
 const emptyData = () => ({ visitedCountries: [], places: [] });
 let data = loadData();
 let selectedCountry = null;
-let countryLayer = null;
+let countryLayer = null;\nlet regionLayer = null;\nlet regionRequestToken = 0;
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -19,7 +19,7 @@ function loadData() {
 function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render();
-  if (countryLayer) countryLayer.setStyle(styleCountry);
+  if (countryLayer) countryLayer.setStyle(styleCountry);\n  if (regionLayer) regionLayer.setStyle(styleRegion);
 }
 function esc(s = '') {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,6 +38,48 @@ function norm(s) {
 function belongsToCountry(place, country) {
   if (place.countryCode && place.countryCode === country.code) return true;
   return norm(place.country) === norm(country.name);
+}
+function regionHasRecords(feature, country) {
+  const name = window.MyAtlasGeo ? window.MyAtlasGeo.getRegionName(feature) : '';
+  return data.places.some(p => p.type === 'region' && belongsToCountry(p, country) &&
+    norm(p.name) === norm(name));
+}
+function styleRegion(feature) {
+  const visited = selectedCountry && regionHasRecords(feature, selectedCountry);
+  return { color:'#547765', weight:1, fillColor:visited ? '#4f8068' : '#dce9e1', fillOpacity:visited ? .88 : .48 };
+}
+function openRegion(feature) {
+  if (!selectedCountry) return;
+  const name = window.MyAtlasGeo.getRegionName(feature);
+  $('placeForm').reset();
+  $('placeType').value = 'region';
+  $('placeDialogTitle').textContent = 'Добавить регион';
+  $('placeName').value = name;
+  $('placeName').placeholder = 'Название региона';
+  $('placeCountry').value = selectedCountry.name;
+  $('placeCountryCode').value = selectedCountry.code;
+  placeDialog.showModal();
+}
+async function showCountryRegions(country) {
+  const token = ++regionRequestToken;
+  if (regionLayer) { map.removeLayer(regionLayer); regionLayer = null; }
+  const hint = document.querySelector('.map-hint');
+  hint.textContent = 'Загружаем административные регионы…';
+  try {
+    const geo = await window.MyAtlasGeo.loadADM1(country.code);
+    if (token !== regionRequestToken || !selectedCountry || selectedCountry.code !== country.code) return;
+    regionLayer = L.geoJSON(geo, {
+      style: styleRegion,
+      onEachFeature: (feature, layer) => layer.on({
+        mouseover: e => e.target.setStyle({ weight:2, color:'#315b47', fillOpacity:.9 }),
+        mouseout: e => regionLayer && regionLayer.resetStyle(e.target),
+        click: () => openRegion(feature)
+      })
+    }).addTo(map);
+    hint.textContent = 'Регионы загружены. Нажмите на регион, чтобы добавить посещение; данные загружаются по запросу и сохраняются в браузере.';
+  } catch (error) {
+    if (token === regionRequestToken) hint.textContent = 'Регионы этой страны пока не удалось загрузить: ' + error.message;
+  }
 }
 function countryHasRecords(feature) {
   const country = { name: countryName(feature), code: countryCode(feature) };
