@@ -35,7 +35,7 @@
     const metaResponse = await fetch(API + code + '/ADM1/');
     if (!metaResponse.ok) throw new Error('Геобаза регионов недоступна для ' + code + ' (HTTP ' + metaResponse.status + ').');
     const metadata = await metaResponse.json();
-    const downloadURL = metadata && metadata.gjDownloadURL;
+    const downloadURL = metadata && (metadata.simplifiedGeometryGeoJSON || metadata.gjDownloadURL);
     if (!downloadURL || !/^https:\/\//i.test(downloadURL)) {
       throw new Error('Источник не предоставил GeoJSON для ' + code + '.');
     }
@@ -53,7 +53,7 @@
           ...f.properties,
           __myAtlasName: f.properties.shapeName || f.properties.shapeNameAlt ||
             f.properties.NAME_1 || f.properties.name || 'Регион',
-          __myAtlasCode: f.properties.shapeISO || f.properties.shapeID || ''
+          __myAtlasCode: f.properties.shapeISO || f.properties.shapeID || '',\n          __myAtlasSource: metadata.boundarySource || 'geoBoundaries',\n          __myAtlasLicense: metadata.boundaryLicense || 'Check source metadata',\n          __myAtlasYear: metadata.boundaryYearRepresented || metadata.boundaryYear || ''
         }
       }))
     };
