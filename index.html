@@ -68,6 +68,7 @@
       <input id="placeCountryCode" type="hidden" />
       <input id="placeLatitude" type="hidden" />
       <input id="placeLongitude" type="hidden" />
+      <input id="placeAdminLevel" type="hidden" value="ADM1" />
       <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Регион" /></label><label>Город<input id="placeCity" maxlength="100" placeholder="Город" /></label></div>
       <div class="form-row"><label>Дата посещения<input id="placeDate" type="date" /></label><label>Тип<select id="placeType"><option value="place">Место</option><option value="city">Город</option><option value="region">Регион</option></select></label></div>
       <label>Заметка<textarea id="placeNote" rows="3" maxlength="1000" placeholder="Что запомнилось?"></textarea></label>
@@ -78,6 +79,12 @@
   <dialog id="countryDialog" class="dialog country-dialog">
     <div class="dialog-head"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" id="closeCountryDialog" aria-label="Закрыть">×</button></div>
     <p class="country-status" id="countryStatus">Пока нет записей в этой стране.</p>
+    <div class="admin-level-switch" aria-label="Уровень административных границ">
+      <span>Границы</span>
+      <button type="button" data-admin-level="1" class="active">Уровень 1</button>
+      <button type="button" data-admin-level="2">Уровень 2</button>
+      <button type="button" data-admin-level="3">Уровень 3</button>
+    </div>
     <section class="city-search">
       <label for="citySearchInput">Найти посещённый город</label>
       <input id="citySearchInput" type="search" autocomplete="off" placeholder="Введите название города…" />
