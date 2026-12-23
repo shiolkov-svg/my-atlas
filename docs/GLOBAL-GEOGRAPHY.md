@@ -71,7 +71,7 @@ Examples confirmed in the source catalogue:
 - United States: ADM1 and ADM2; no ADM3 record.
 - Australia: ADM1 and ADM2; no ADM3 record.
 
-These figures measure metadata availability only, not geometric correctness, freshness, naming quality, or whether a country's administrative hierarchy matches the labels expected by users. Twenty basemap features without an unambiguous ISO-3 code need a separate territory/code reconciliation pass. The complete JSON/CSV output is retained as a GitHub Actions artifact for 30 days.
+These figures measure metadata availability only, not geometric correctness, freshness, naming quality, or whether a country's administrative hierarchy matches the labels expected by users. The 20 features without ISO-3 are not 20 sovereign states: they are special or disputed areas (including Kosovo, Somaliland, Northern Cyprus, sovereign-base areas, and several uninhabited/disputed islands or border zones). They are listed individually in the audit JSON and need a deliberate product decision: show as selectable territories, attach to a parent country, or omit from the visit hierarchy. The complete JSON/CSV output is retained as a GitHub Actions artifact for 30 days.
 
 ## City search and coordinate matching
 
