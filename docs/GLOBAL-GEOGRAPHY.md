@@ -1,0 +1,28 @@
+# Global geography foundation
+
+## What changed in this branch
+
+- Added `geo-data.js`: a shared administrative geography service for first-level subdivisions (ADM1).
+- Uses the open geoBoundaries gbOpen dataset. It requests a country's ADM1 metadata and then its GeoJSON only when that country is opened.
+- Keeps downloaded country geometry in browser localStorage, with an in-memory cache for the current session.
+- Integrates the ADM1 polygons into the Leaflet map. Clicking a region opens a prefilled region visit record; saved region records are highlighted independently of the country.
+- Leaves the existing `my-atlas-data-v02` storage key and the user's visit-record format intact.
+
+## Data and coverage policy
+
+The module is country-agnostic: it does not contain hand-written country cases. Availability and quality depend on the source's current ADM1 coverage. A country may have no open ADM1 dataset, may have incomplete boundaries, or may use a different naming convention. Such a country reports a clear loading message rather than silently coloring the whole country as a visited region.
+
+This is a first working layer, not yet a claim that every territory and every subnational level is covered. ADM2/ADM3, city gazetteer search, multilingual aliases, disputed territories, and a repeatable global coverage audit remain subsequent work.
+
+## Manual acceptance checks
+
+1. Open a country on the map; its ADM1 layer should load without adding any visit record.
+2. Click a region; the add-record dialog should be prefilled with country and region, and type should be Region.
+3. Save the record; the region should be highlighted while the country remains independently represented.
+4. Close and reopen the country; the region should remain highlighted from saved visit data.
+5. Reload the page; cached ADM1 geometry should be reused.
+6. Try a country without source coverage; the rest of the map and existing records should remain usable.
+
+## Privacy and cost
+
+No account, paid key, or server is introduced. Geometry is fetched from a public dataset on demand and cached in the browser. Existing visit data remains local to the browser.
