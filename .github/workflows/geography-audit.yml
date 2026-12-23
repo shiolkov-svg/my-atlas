@@ -1,8 +1,6 @@
 name: Geography coverage audit
 
 on:
-  push:
-    branches: [feature/global-geography-foundation]
   workflow_dispatch:
   schedule:
     - cron: '17 4 1 * *'
