@@ -230,6 +230,12 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/coun
 $('addPlaceBtn').addEventListener('click', () => openPlaceDialog('place', false));
 $('placeForm').addEventListener('submit', savePlace);
 $('closeCountryDialog').addEventListener('click', () => countryDialog.close());
+countryDialog.addEventListener('close', () => {
+  regionRequestToken++;
+  if (regionLayer) { map.removeLayer(regionLayer); regionLayer = null; }
+  const hint = document.querySelector('.map-hint');
+  if (hint) hint.textContent = 'Выберите страну, чтобы посмотреть её административные регионы и записи о посещениях.';
+});
 $('addCountryCityBtn').addEventListener('click', () => openPlaceDialog('city', true));
 $('addCountryRegionBtn').addEventListener('click', () => openPlaceDialog('region', true));
 $('addCountryPlaceBtn').addEventListener('click', () => openPlaceDialog('place', true));
