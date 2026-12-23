@@ -236,6 +236,9 @@ async function main() {
     level.toLowerCase() + '_features',
     level.toLowerCase() + '_bad_coordinate_pairs',
     level.toLowerCase() + '_missing_names',
+    level.toLowerCase() + '_invalid_geometries',
+    level.toLowerCase() + '_empty_geometries',
+    level.toLowerCase() + '_invalid_rings',
     level.toLowerCase() + '_unclosed_rings',
     level.toLowerCase() + '_geometry_downloaded'
   ]);
@@ -248,9 +251,12 @@ async function main() {
         check.featureCount ?? '',
         check.invalidCoordinatePairs ?? '',
         check.missingNames ?? '',
+        check.invalidGeometry ?? '',
+        check.emptyGeometry ?? '',
+        check.invalidRings ?? '',
         check.unclosedRings ?? '',
-        check.validFeatureCollection === true ? 'yes' : 'no'
-      ] : ['', '', '', '', ''];
+        check.downloaded === true ? 'yes' : 'no'
+      ] : ['', '', '', '', '', '', '', ''];
     });
     csvRows.push([
       quote(item.name), item.iso3,
