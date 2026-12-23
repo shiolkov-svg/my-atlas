@@ -78,9 +78,55 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
+  function pointOnSegment(point, start, end) {
+    const [x, y] = point, [x1, y1] = start, [x2, y2] = end;
+    const cross = (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1);
+    if (Math.abs(cross) > 1e-10) return false;
+    return x >= Math.min(x1, x2) - 1e-10 && x <= Math.max(x1, x2) + 1e-10 &&
+      y >= Math.min(y1, y2) - 1e-10 && y <= Math.max(y1, y2) + 1e-10;
+  }
+
+  function ringContains(point, ring) {
+    if (!Array.isArray(ring) || ring.length < 4) return false;
+    const [x, y] = point;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j], b = ring[i];
+      if (!Array.isArray(a) || !Array.isArray(b)) continue;
+      if (pointOnSegment(point, a, b)) return true;
+      const crosses = ((b[1] > y) !== (a[1] > y)) &&
+        (x < (a[0] - b[0]) * (y - b[1]) / (a[1] - b[1]) + b[0]);
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  }
+
+  function polygonContains(point, rings) {
+    if (!Array.isArray(rings) || !rings.length || !ringContains(point, rings[0])) return false;
+    for (let i = 1; i < rings.length; i++) {
+      if (ringContains(point, rings[i])) return false;
+    }
+    return true;
+  }
+
+  function featureContainsPoint(feature, longitude, latitude) {
+    const geometry = feature && feature.geometry;
+    if (!geometry || !Array.isArray(geometry.coordinates)) return false;
+    const point = [Number(longitude), Number(latitude)];
+    if (!point.every(Number.isFinite)) return false;
+    if (geometry.type === 'Polygon') return polygonContains(point, geometry.coordinates);
+    if (geometry.type === 'MultiPolygon') return geometry.coordinates.some(polygon => polygonContains(point, polygon));
+    return false;
+  }
+
+  function findRegionsAt(collection, longitude, latitude) {
+    if (!collection || !Array.isArray(collection.features)) return [];
+    return collection.features.filter(feature => featureContainsPoint(feature, longitude, latitude));
+  }
+
   function getRegionName(feature) {
     return feature && feature.properties ? feature.properties.__myAtlasName || 'Регион' : 'Регион';
   }
 
-  window.MyAtlasGeo = Object.freeze({ loadADM1, findRegion, getRegionName, norm });
+  window.MyAtlasGeo = Object.freeze({ loadADM1, findRegion, findRegionsAt, getRegionName, norm });
 })();
