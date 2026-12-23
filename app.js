@@ -87,8 +87,10 @@ async function showCountryRegions(country) {
     }).addTo(map);
     hint.textContent = 'Регионы загружены. Нажмите на регион, чтобы добавить посещение; данные загружаются по запросу и сохраняются в браузере.';
   } catch (error) {
-    selectedCountryGeo = null;
-    if (token === regionRequestToken) hint.textContent = 'Регионы этой страны пока не удалось загрузить: ' + error.message;
+    if (token === regionRequestToken) {
+      selectedCountryGeo = null;
+      hint.textContent = 'Регионы этой страны пока не удалось загрузить: ' + error.message;
+    }
   }
 }
 async function searchCities(query) {
@@ -116,6 +118,7 @@ async function searchCities(query) {
       if (selectedCountry !== country) return;
       selectedCountryGeo = countryGeo;
     }
+    if (controller.signal.aborted || selectedCountry !== country) return;
     currentCityResults = (geo.features || []).filter(feature =>
       feature && feature.geometry && feature.geometry.type === 'Point' &&
       Array.isArray(feature.geometry.coordinates) && feature.properties && feature.properties.name
