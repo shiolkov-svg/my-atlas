@@ -90,3 +90,42 @@ test('rejects invalid GeoJSON payloads', async () => {
   ] });
   await assert.rejects(api.loadADM1('FRA'), /Некорректный GeoJSON/);
 });
+
+test('maps a city coordinate to its containing administrative region', () => {
+  const { api } = makeGeoModule({ responses: [] });
+  const collection = { type: 'FeatureCollection', features: [
+    { properties: { __myAtlasName: 'Region A' }, geometry: { type: 'Polygon', coordinates: [
+      [[0,0],[10,0],[10,10],[0,10],[0,0]]
+    ] } }
+  ] };
+  const matches = api.findRegionsAt(collection, 5, 5);
+  assert.equal(matches.length, 1);
+  assert.equal(api.getRegionName(matches[0]), 'Region A');
+});
+
+test('respects polygon holes when matching coordinates', () => {
+  const { api } = makeGeoModule({ responses: [] });
+  const collection = { type: 'FeatureCollection', features: [
+    { properties: { __myAtlasName: 'Region with lake' }, geometry: { type: 'Polygon', coordinates: [
+      [[0,0],[10,0],[10,10],[0,10],[0,0]],
+      [[3,3],[7,3],[7,7],[3,7],[3,3]]
+    ] } }
+  ] };
+  assert.equal(api.findRegionsAt(collection, 2, 2).length, 1);
+  assert.equal(api.findRegionsAt(collection, 5, 5).length, 0);
+});
+
+test('supports multipolygon regions and returns all boundary matches', () => {
+  const { api } = makeGeoModule({ responses: [] });
+  const square = x => [[x,0],[x+2,0],[x+2,2],[x,2],[x,0]];
+  const collection = { type: 'FeatureCollection', features: [
+    { properties: { __myAtlasName: 'Island region' }, geometry: { type: 'MultiPolygon', coordinates: [
+      [square(0)], [square(10)]
+    ] } },
+    { properties: { __myAtlasName: 'Overlapping source feature' }, geometry: { type: 'Polygon', coordinates: [
+      [[0,0],[2,0],[2,2],[0,2],[0,0]]
+    ] } }
+  ] };
+  assert.equal(api.findRegionsAt(collection, 11, 1).length, 1);
+  assert.equal(api.findRegionsAt(collection, 1, 1).length, 2);
+});
