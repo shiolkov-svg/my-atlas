@@ -18,6 +18,7 @@ jobs:
         run: |
           node --check app.js
           node --check geo-data.js
+          node --check scripts/audit-geography.js
           node --test tests/*.test.js
       - name: Verify geography module is loaded before the app
         run: |
