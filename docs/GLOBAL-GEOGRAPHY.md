@@ -86,9 +86,9 @@ Additional manual checks:
 4. Change country while a search is pending; stale results must not replace the new country's results.
 5. Close the country dialog while a request is pending; no stale region layer or result should reappear.
 
-## Optional ADM1 geometry validation
+## Optional ADM1–ADM3 geometry validation
 
-The audit runner supports `--geometry`. In this mode it downloads the simplified ADM1 GeoJSON for every country with an available ADM1 record and checks:
+The audit runner supports `--geometry`. In this mode it downloads the simplified GeoJSON for every available ADM1, ADM2, and ADM3 dataset (not just ADM1) and checks each level independently:
 - valid FeatureCollection structure;
 - feature count and Polygon/MultiPolygon counts;
 - missing geometries and missing region names;
@@ -119,7 +119,7 @@ A second full sweep downloaded and structurally checked the simplified ADM1 GeoJ
 | Unclosed polygon rings | 0 |
 | Failed geometry downloads | 0 |
 
-This confirms strong structural consistency for the current ADM1 source files. It does not prove there are no overlaps, gaps, self-intersections, or incorrect real-world boundaries; those require topology and reference-data comparison.
+This confirms strong structural consistency for the ADM1 source files in that run only. The result is historical and does not cover ADM2/ADM3. It does not prove there are no overlaps, gaps, self-intersections, or incorrect real-world boundaries; those require topology and reference-data comparison.
 
 ## ADM1–ADM3 map selection
 
@@ -130,3 +130,10 @@ Manual checks:
 2. In Uzbekistan, switch to level 3; the app should show a clear unavailable-data message and remain usable.
 3. Mark a unit at ADM2, switch back to ADM1, and verify the ADM2 record is not incorrectly highlighted as an ADM1 region.
 4. Reopen the country; the last saved record should persist and the correct level should be highlighted when selected.
+
+
+## Expanded geometry audit (ADM1–ADM3)
+
+The audit runner now validates the GeoJSON geometry for every available administrative level. For each country/territory it records independent geometry results for ADM1, ADM2, and ADM3, including download/FeatureCollection status, feature counts, Polygon/MultiPolygon counts, missing geometry and names, coordinate bounds, and ring closure. The CSV now contains separate geometry columns for all three levels. A level with no source dataset is left blank rather than treated as a failed geometry download.
+
+The expanded sweep has been enabled in the existing manual/monthly GitHub Actions workflow. Its global result must be recorded here only after that workflow completes; the earlier 197/197 figure is an ADM1-only result and must not be presented as coverage of all levels.
