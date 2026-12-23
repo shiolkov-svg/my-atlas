@@ -319,6 +319,7 @@ function attachGeoAutocomplete(inputId, kind) {
       controller = new AbortController();
       const params = new URLSearchParams({ q:query, limit:'6', lang:'ru' });
       if (kind === 'city') {
+        if (selectedCountry && selectedCountry.iso2) params.set('countrycode', selectedCountry.iso2.toLowerCase());
         params.append('layer', 'city');
         params.append('layer', 'locality');
       } else if (kind === 'region') {
