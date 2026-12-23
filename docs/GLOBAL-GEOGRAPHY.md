@@ -72,3 +72,16 @@ Examples confirmed in the source catalogue:
 - Australia: ADM1 and ADM2; no ADM3 record.
 
 These figures measure metadata availability only, not geometric correctness, freshness, naming quality, or whether a country's administrative hierarchy matches the labels expected by users. Twenty basemap features without an unambiguous ISO-3 code need a separate territory/code reconciliation pass. The complete JSON/CSV output is retained as a GitHub Actions artifact for 30 days.
+
+## City search and coordinate matching
+
+The country details panel now has city/locality search through the public Photon demo endpoint. Requests are country-scoped with the basemap's ISO-2 code, use a short debounce and abort stale requests. Photon returns city coordinates; the ADM1 point-in-polygon helper then determines the containing region where the source geometry allows it. Selecting a result pre-fills the city, country, region, and coordinates. Saved coordinates are rendered as map markers and remain part of the existing local JSON backup.
+
+Photon's maintainers describe the public demo as suitable for very occasional project searches and provide no availability guarantee. Search text is sent to the Photon public service; the app does not create an account or store queries remotely. See [Photon API documentation](https://github.com/komoot/photon/blob/master/docs/api-v1.md).
+
+Additional manual checks:
+1. Search for a known city in France, Germany, or Uzbekistan; results must be restricted to the selected country.
+2. Select a result; the city and country should be prefilled, with ADM1 region when a unique containing polygon is found.
+3. Save and reload; the city marker should remain at the saved coordinates.
+4. Change country while a search is pending; stale results must not replace the new country's results.
+5. Close the country dialog while a request is pending; no stale region layer or result should reappear.
