@@ -34,33 +34,39 @@
       .find(value => /^[A-Z]{2}$/.test(value) && value !== '-99') || null;
   }
 
-  async function loadADM1(countryCode, options = {}) {
+  async function loadAdminLevel(countryCode, level = 'ADM1', options = {}) {
     const code = countryISO3(countryCode);
-    if (!code) throw new Error('Для загрузки регионов нужен код страны ISO-3.');
-    if (!options.refresh && memory.has(code)) return memory.get(code);
+    const adminLevel = String(level || '').toUpperCase();
+    if (!code) throw new Error('Для загрузки административных границ нужен код страны ISO-3.');
+    if (!['ADM1', 'ADM2', 'ADM3'].includes(adminLevel)) throw new Error('Поддерживаются административные уровни ADM1–ADM3.');
+    const memoryKey = code + ':' + adminLevel;
+    const cacheKey = adminLevel === 'ADM1'
+      ? CACHE_PREFIX + code
+      : 'my-atlas-geo-' + adminLevel.toLowerCase() + '-v1:' + code;
+    if (!options.refresh && memory.has(memoryKey)) return memory.get(memoryKey);
 
     if (!options.refresh) {
       try {
-        const cached = JSON.parse(localStorage.getItem(CACHE_PREFIX + code) || 'null');
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
         if (cached && cached.type === 'FeatureCollection' && Array.isArray(cached.features)) {
-          memory.set(code, cached);
+          memory.set(memoryKey, cached);
           return cached;
         }
       } catch (_) { /* damaged cache is ignored and rebuilt */ }
     }
 
-    const metaResponse = await fetch(API + code + '/ADM1/');
-    if (!metaResponse.ok) throw new Error('Геобаза регионов недоступна для ' + code + ' (HTTP ' + metaResponse.status + ').');
+    const metaResponse = await fetch(API + code + '/' + adminLevel + '/');
+    if (!metaResponse.ok) throw new Error('Геобаза ' + adminLevel + ' недоступна для ' + code + ' (HTTP ' + metaResponse.status + ').');
     const metadata = await metaResponse.json();
     const downloadURL = metadata && (metadata.simplifiedGeometryGeoJSON || metadata.gjDownloadURL);
     if (!downloadURL || !/^https:\/\//i.test(downloadURL)) {
-      throw new Error('Источник не предоставил GeoJSON для ' + code + '.');
+      throw new Error('Источник не предоставил GeoJSON для ' + code + ' ' + adminLevel + '.');
     }
     const geoResponse = await fetch(downloadURL);
-    if (!geoResponse.ok) throw new Error('Не удалось загрузить геометрию регионов ' + code + '.');
+    if (!geoResponse.ok) throw new Error('Не удалось загрузить геометрию ' + adminLevel + ' для ' + code + '.');
     const geo = await geoResponse.json();
     if (!geo || geo.type !== 'FeatureCollection' || !Array.isArray(geo.features)) {
-      throw new Error('Некорректный GeoJSON регионов ' + code + '.');
+      throw new Error('Некорректный GeoJSON ' + adminLevel + ' для ' + code + '.');
     }
     const normalized = {
       type: 'FeatureCollection',
@@ -69,17 +75,23 @@
         properties: {
           ...f.properties,
           __myAtlasName: f.properties.shapeName || f.properties.shapeNameAlt ||
-            f.properties.NAME_1 || f.properties.name || 'Регион',
+            f.properties.NAME_1 || f.properties.NAME_2 || f.properties.NAME_3 ||
+            f.properties.name || 'Административная единица',
           __myAtlasCode: f.properties.shapeISO || f.properties.shapeID || '',
+          __myAtlasLevel: adminLevel,
           __myAtlasSource: metadata.boundarySource || 'geoBoundaries',
           __myAtlasLicense: metadata.boundaryLicense || 'Check source metadata',
           __myAtlasYear: metadata.boundaryYearRepresented || metadata.boundaryYear || ''
         }
       }))
     };
-    memory.set(code, normalized);
-    try { localStorage.setItem(CACHE_PREFIX + code, JSON.stringify(normalized)); } catch (_) { /* quota/private mode */ }
+    memory.set(memoryKey, normalized);
+    try { localStorage.setItem(cacheKey, JSON.stringify(normalized)); } catch (_) { /* quota/private mode */ }
     return normalized;
+  }
+
+  async function loadADM1(countryCode, options = {}) {
+    return loadAdminLevel(countryCode, 'ADM1', options);
   }
 
   function findRegion(collection, query) {
@@ -145,5 +157,5 @@
     return feature && feature.properties ? feature.properties.__myAtlasName || 'Регион' : 'Регион';
   }
 
-  window.MyAtlasGeo = Object.freeze({ loadADM1, findRegion, findRegionsAt, getRegionName, getCountryISO3, getCountryISO2, norm });
+  window.MyAtlasGeo = Object.freeze({ loadADM1, loadAdminLevel, findRegion, findRegionsAt, getRegionName, getCountryISO3, getCountryISO2, norm });
 })();
