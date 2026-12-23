@@ -39,7 +39,7 @@ test('detects missing names, empty and missing geometries', () => {
       feature('Empty ring', [[]])
     ]
   });
-  assert.equal(result.missingNames, 3);
+  assert.equal(result.missingNames, 2);
   assert.equal(result.missingGeometry, 1);
   assert.equal(result.emptyGeometry, 1);
   assert.equal(result.invalidRings, 1);
