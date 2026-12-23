@@ -27,3 +27,18 @@ This is a first working layer, not yet a claim that every territory and every su
 
 No account, paid key, or server is introduced. Geometry is fetched from a public dataset on demand and cached in the browser. Existing visit data remains local to the browser.
 \n## Source spot-check (23 Dec 2026)\n\nThe live API metadata endpoint was checked for France (13 ADM1 units), Germany (16), and Uzbekistan (14). The source also reports a current global catalogue spanning 234 ISO codes and 719 boundary metadata records across levels. This is catalogue coverage, not a guarantee that every country has every level.\n
+## Automated global coverage audit
+
+A separate audit runner now checks every unique ISO-3 country/territory code in the same basemap used by MY ATLAS against geoBoundaries metadata for ADM1, ADM2, and ADM3. It uses bounded concurrency, retries transient failures, and records source, licence, year, boundary ID, and GeoJSON availability. It does not download polygon files during the audit.
+
+Run locally with Node.js 20+:
+
+```bash
+node scripts/audit-geography.js artifacts
+```
+
+The output contains:
+- `geography-coverage.json` — detailed machine-readable report and totals.
+- `geography-coverage.csv` — country-by-country coverage matrix.
+
+GitHub Actions can run the audit manually or monthly. The report is uploaded as a workflow artifact for 30 days. The audit is intentionally separate from normal app startup so the map never has to wait for hundreds of metadata requests.
