@@ -286,6 +286,7 @@ function openCountry(feature) {
   $('countryGeoInfo').textContent = 'Загружаем сведения об источнике границ…';
   renderCountryDialog();
   countryDialog.showModal();
+  showCountryRegions(selectedCountry, 1);
 }
 function openPlaceDialog(type = 'place', fromCountry = false) {
   $('placeForm').reset();
