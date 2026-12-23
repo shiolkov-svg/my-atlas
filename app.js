@@ -33,7 +33,7 @@ function countryName(feature) {
 }
 function countryCode(feature) {
   const p = feature.properties || {};
-  const candidates = [p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];
+  const candidates = [p['ISO3166-1-Alpha-3'], p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];
   return candidates.find(v => /^[A-Z]{3}$/i.test(String(v || '')) && String(v) !== '-99') || countryName(feature);
 }
 function norm(s) {
@@ -209,7 +209,7 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.p
   maxZoom:19
 }).addTo(map);
 
-fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
+fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countries.geojson')
   .then(r => { if (!r.ok) throw new Error('Не удалось загрузить границы стран'); return r.json(); })
   .then(geo => {
     countryLayer = L.geoJSON(geo, {
