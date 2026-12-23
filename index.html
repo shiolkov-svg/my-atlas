@@ -63,7 +63,7 @@
   <dialog id="placeDialog" class="dialog">
     <form method="dialog" id="placeForm">
       <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
-      <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" /></label>
+      <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" autocomplete="off" /><div class="geo-suggestions" id="placeNameSuggestions"></div></label>
       <label>Страна<input id="placeCountry" maxlength="100" placeholder="Начните вводить страну…" autocomplete="off" /><div class="geo-suggestions" id="placeCountrySuggestions"></div></label>
       <input id="placeCountryCode" type="hidden" />
       <input id="placeLatitude" type="hidden" />
