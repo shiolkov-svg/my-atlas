@@ -1,5 +1,5 @@
 /* MY ATLAS — global administrative geography service.
- * Source: geoBoundaries open administrative boundaries (ADM1).
+ * Source: geoBoundaries open administrative boundaries (ADM1–ADM3).
  * Data is loaded per country on demand and cached locally; no API key.
  */
 (() => {
