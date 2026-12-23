@@ -2,18 +2,18 @@
 
 ## What changed in this branch
 
-- Added `geo-data.js`: a shared administrative geography service for first-level subdivisions (ADM1).
-- Uses the open geoBoundaries gbOpen dataset. It requests a country's ADM1 metadata and then its GeoJSON only when that country is opened.
-- Uses the source's simplified GeoJSON geometry to keep browser rendering and download sizes manageable; keeps downloaded country geometry in browser localStorage, with an in-memory cache for the current session.
-- Retains each boundary's source, represented year, and licence metadata in the loaded feature properties.
-- Integrates the ADM1 polygons into the Leaflet map. Clicking a region opens a prefilled region visit record; saved region records are highlighted independently of the country.
-- Leaves the existing `my-atlas-data-v02` storage key and the user's visit-record format intact.
+- Added `geo-data.js`: a shared administrative geography service for ADM1, ADM2, and ADM3.
+- Uses the open geoBoundaries gbOpen dataset and requests the selected country's selected level only when needed.
+- Uses simplified GeoJSON for map rendering; each country/level has its own localStorage cache and in-memory cache.
+- Retains boundary source, represented year, licence, and administrative level metadata.
+- Integrates selected-level polygons into Leaflet; clicked regions create level-tagged visit records and are highlighted independently.
+- Leaves the existing `my-atlas-data-v02` storage key intact; legacy region records without a level continue to mean ADM1.
 
 ## Data and coverage policy
 
 The module is country-agnostic: it does not contain hand-written country cases. Availability and quality depend on the source's current ADM1 coverage. A country may have no open ADM1 dataset, may have incomplete boundaries, or may use a different naming convention. Such a country reports a clear loading message rather than silently coloring the whole country as a visited region.
 
-This is a first working layer, not yet a claim that every territory and every subnational level is covered. ADM2/ADM3, city gazetteer search, multilingual aliases, disputed territories, and a repeatable global coverage audit remain subsequent work.
+This is a source-backed foundation, not a claim that every territory or every subnational level is covered. Coverage differs by country and level; the audit reports availability instead of silently treating missing data as a country-wide region.
 
 ## Manual acceptance checks
 
@@ -88,11 +88,13 @@ Additional manual checks:
 
 ## Optional ADM1–ADM3 geometry validation
 
-The audit runner supports `--geometry`. In this mode it downloads the simplified GeoJSON for every available ADM1, ADM2, and ADM3 dataset (not just ADM1) and checks each level independently:
+The audit runner supports `--geometry`. In this mode it downloads the simplified GeoJSON for every available ADM1, ADM2, and ADM3 dataset and checks each level independently:
 - valid FeatureCollection structure;
 - feature count and Polygon/MultiPolygon counts;
-- missing geometries and missing region names;
-- coordinate pairs outside longitude/latitude bounds.
+- missing, empty, and invalid geometries;
+- missing region names;
+- malformed coordinate pairs and coordinates outside longitude/latitude bounds;
+- ring counts, invalid rings, and unclosed polygon rings.
 
 Run:
 
@@ -134,6 +136,6 @@ Manual checks:
 
 ## Expanded geometry audit (ADM1–ADM3)
 
-The audit runner now validates the GeoJSON geometry for every available administrative level. For each country/territory it records independent geometry results for ADM1, ADM2, and ADM3, including download/FeatureCollection status, feature counts, Polygon/MultiPolygon counts, missing geometry and names, coordinate bounds, and ring closure. The CSV now contains separate geometry columns for all three levels. A level with no source dataset is left blank rather than treated as a failed geometry download.
+The audit runner now validates the GeoJSON geometry for every available administrative level. For each country/territory it records independent geometry results for ADM1, ADM2, and ADM3, including download/FeatureCollection status, feature counts, Polygon/MultiPolygon counts, missing geometry and names, coordinate bounds, and ring closure. The CSV now contains separate geometry columns for all three levels, including feature counts, coordinate errors, missing names, unclosed rings, and whether a geometry payload was downloaded and parsed. A level with no source dataset is left blank rather than treated as a failed geometry download.
 
 The expanded sweep has been enabled in the existing manual/monthly GitHub Actions workflow. Its global result must be recorded here only after that workflow completes; the earlier 197/197 figure is an ADM1-only result and must not be presented as coverage of all levels.
