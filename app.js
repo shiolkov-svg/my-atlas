@@ -33,8 +33,7 @@ function countryName(feature) {
 }
 function countryCode(feature) {
   const p = feature.properties || {};
-  const candidates = [p['ISO3166-1-Alpha-3'], p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];
-  return candidates.find(v => /^[A-Z]{3}$/i.test(String(v || '')) && String(v) !== '-99') || countryName(feature);
+  return window.MyAtlasGeo.getCountryISO3(p) || countryName(feature);
 }
 function norm(s) {
   return String(s || '').trim().toLocaleLowerCase('ru').replace(/\s+/g, ' ');
