@@ -139,3 +139,16 @@ Manual checks:
 The audit runner now validates the GeoJSON geometry for every available administrative level. For each country/territory it records independent geometry results for ADM1, ADM2, and ADM3, including download/FeatureCollection status, feature counts, Polygon/MultiPolygon counts, missing geometry and names, coordinate bounds, and ring closure. The CSV now contains separate geometry columns for all three levels, including feature counts, coordinate errors, missing names, unclosed rings, and whether a geometry payload was downloaded and parsed. A level with no source dataset is left blank rather than treated as a failed geometry download.
 
 The expanded sweep has been enabled in the existing manual/monthly GitHub Actions workflow. Its global result must be recorded here only after that workflow completes; the earlier 197/197 figure is an ADM1-only result and must not be presented as coverage of all levels.
+
+
+## Fallback-source assessment
+
+The primary source remains country-specific geoBoundaries gbOpen because it provides per-boundary provenance, represented year, and licence metadata. The global composites (CGAZ) are not a suitable browser fallback: the ADM1 GeoJSON alone is roughly 344 MB, and the provider explicitly notes that composite boundaries apply a particular treatment of disputed areas. They are useful for offline research and comparison, not as a file downloaded by each user.
+
+Candidate fallbacks, in order of suitability for a future implementation:
+
+1. **Natural Earth ADM1** — public-domain, generalized first-order boundaries. Suitable only as a visibly labelled low-detail fallback; it must never be presented as equivalent to national or geoBoundaries detail.
+2. **OpenStreetMap administrative boundaries** — potentially more detailed, but administrative-level tagging and reference dates vary by country; ODbL attribution and share-alike obligations must be respected.
+3. **UN OCHA COD-AB / UN SALB** — useful country-specific authoritative or operational layers, but availability, terms, and attribution differ by individual dataset. Every layer needs a licence check before inclusion.
+
+No fallback is silently substituted yet. The loader and UI should expose the actual provider and data quality so that users can distinguish national-source geometry from generalized or community-mapped boundaries. This avoids false confidence and prevents a missing country dataset from being mistaken for a complete region map.
