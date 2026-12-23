@@ -1,0 +1,92 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function makeGeoModule({ responses, storage = {} }) {
+  const calls = [];
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+    setItem(key, value) { storage[key] = value; }
+  };
+  const fetch = async url => {
+    calls.push(url);
+    const value = responses.shift();
+    if (!value) throw new Error('Unexpected fetch: ' + url);
+    return { ok: value.ok !== false, status: value.status || 200, json: async () => value.body };
+  };
+  const window = {};
+  const context = { window, localStorage, fetch, Map, String, Array, Object, JSON, Error, Promise };
+  vm.runInNewContext(fs.readFileSync('geo-data.js', 'utf8'), context);
+  return { api: window.MyAtlasGeo, calls, storage };
+}
+
+const sample = {
+  type: 'FeatureCollection',
+  features: [
+    { type: 'Feature', properties: { shapeName: 'Île-de-France', shapeISO: 'FRA-ADM1-1' }, geometry: { type: 'Polygon', coordinates: [] } },
+    { type: 'Feature', properties: { shapeName: 'Normandie' }, geometry: { type: 'Polygon', coordinates: [] } }
+  ]
+};
+
+test('loads a country ADM1 dataset and caches its geometry', async () => {
+  const { api, calls, storage } = makeGeoModule({ responses: [
+    { body: { simplifiedGeometryGeoJSON: 'https://data.example/fr.geojson', boundarySource: 'test-source', boundaryLicense: 'CC-BY' } },
+    { body: sample }
+  ] });
+  const first = await api.loadADM1('fra');
+  const second = await api.loadADM1('FRA');
+  assert.equal(first.features.length, 2);
+  assert.equal(second.features.length, 2);
+  assert.equal(calls.length, 2, 'second call should use memory cache');
+  assert.ok(storage['my-atlas-geo-adm1-v1:FRA']);
+  assert.equal(first.features[0].properties.__myAtlasName, 'Île-de-France');
+  assert.equal(first.features[0].properties.__myAtlasSource, 'test-source');
+});
+
+test('loads previously cached geometry without network access', async () => {
+  const cached = JSON.stringify(sample);
+  const { api, calls } = makeGeoModule({
+    responses: [],
+    storage: { 'my-atlas-geo-adm1-v1:DEU': cached }
+  });
+  const result = await api.loadADM1('DEU');
+  assert.equal(result.features.length, 2);
+  assert.equal(calls.length, 0);
+});
+
+test('normalizes names and resolves exact region names', async () => {
+  const { api } = makeGeoModule({ responses: [
+    { body: { gjDownloadURL: 'https://data.example/fr.geojson' } },
+    { body: sample }
+  ] });
+  const geo = await api.loadADM1('FRA');
+  assert.equal(api.norm('Île-de-France'), 'ile de france');
+  assert.equal(api.getRegionName(api.findRegion(geo, 'ile de france')), 'Île-de-France');
+});
+
+test('rejects ambiguous partial region names', async () => {
+  const { api } = makeGeoModule({ responses: [
+    { body: { gjDownloadURL: 'https://data.example/fr.geojson' } },
+    { body: { type: 'FeatureCollection', features: [
+      { properties: { shapeName: 'North District' }, geometry: {} },
+      { properties: { shapeName: 'North Coast' }, geometry: {} }
+    ] } }
+  ] });
+  const geo = await api.loadADM1('FRA');
+  assert.equal(api.findRegion(geo, 'North'), null);
+});
+
+test('rejects invalid country codes before fetching', async () => {
+  const { api, calls } = makeGeoModule({ responses: [] });
+  await assert.rejects(api.loadADM1('France'), /ISO-3/);
+  assert.equal(calls.length, 0);
+});
+
+test('rejects invalid GeoJSON payloads', async () => {
+  const { api } = makeGeoModule({ responses: [
+    { body: { gjDownloadURL: 'https://data.example/fr.geojson' } },
+    { body: { type: 'Feature', geometry: {} } }
+  ] });
+  await assert.rejects(api.loadADM1('FRA'), /Некорректный GeoJSON/);
+});
