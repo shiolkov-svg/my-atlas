@@ -17,7 +17,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
-          node --check geo-data.js
+          node --check geo-data.js\n          node --test tests/*.test.js
       - name: Verify geography module is loaded before the app
         run: |
           node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');if(!(h.indexOf('geo-data.js')>=0 && h.indexOf('geo-data.js')<h.indexOf('app.js')))process.exit(1)"
