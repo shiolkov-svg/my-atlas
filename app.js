@@ -5,6 +5,10 @@ let selectedCountry = null;
 let countryLayer = null;
 let regionLayer = null;
 let regionRequestToken = 0;
+let selectedCountryGeo = null;
+let citySearchTimer = null;
+let citySearchController = null;
+let currentCityResults = [];
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -65,12 +69,14 @@ function openRegion(feature) {
 }
 async function showCountryRegions(country) {
   const token = ++regionRequestToken;
+  selectedCountryGeo = null;
   if (regionLayer) { map.removeLayer(regionLayer); regionLayer = null; }
   const hint = document.querySelector('.map-hint');
   hint.textContent = 'Загружаем административные регионы…';
   try {
     const geo = await window.MyAtlasGeo.loadADM1(country.code);
     if (token !== regionRequestToken || !selectedCountry || selectedCountry.code !== country.code) return;
+    selectedCountryGeo = geo;
     regionLayer = L.geoJSON(geo, {
       style: styleRegion,
       onEachFeature: (feature, layer) => layer.on({
@@ -81,9 +87,79 @@ async function showCountryRegions(country) {
     }).addTo(map);
     hint.textContent = 'Регионы загружены. Нажмите на регион, чтобы добавить посещение; данные загружаются по запросу и сохраняются в браузере.';
   } catch (error) {
+    selectedCountryGeo = null;
     if (token === regionRequestToken) hint.textContent = 'Регионы этой страны пока не удалось загрузить: ' + error.message;
   }
 }
+async function searchCities(query) {
+  const country = selectedCountry;
+  const resultsNode = $('citySearchResults');
+  if (!country || !country.iso2) {
+    resultsNode.textContent = 'Для этой территории нет кода ISO-2, необходимого для поиска.';
+    return;
+  }
+  if (citySearchController) citySearchController.abort();
+  const controller = new AbortController();
+  citySearchController = controller;
+  const params = new URLSearchParams({ q:query, limit:'8', lang:'ru', countrycode:country.iso2.toLowerCase() });
+  params.append('layer', 'city');
+  params.append('layer', 'locality');
+  resultsNode.textContent = 'Ищем города…';
+  try {
+    const response = await fetch('https://photon.komoot.io/api/?' + params.toString(), { signal:controller.signal });
+    if (!response.ok) throw new Error('Сервис поиска ответил кодом ' + response.status);
+    const geo = await response.json();
+    if (selectedCountry !== country) return;
+    let countryGeo = selectedCountryGeo;
+    if (!countryGeo) {
+      try { countryGeo = await window.MyAtlasGeo.loadADM1(country.code); } catch (_) { countryGeo = null; }
+      if (selectedCountry !== country) return;
+      selectedCountryGeo = countryGeo;
+    }
+    currentCityResults = (geo.features || []).filter(feature =>
+      feature && feature.geometry && feature.geometry.type === 'Point' &&
+      Array.isArray(feature.geometry.coordinates) && feature.properties && feature.properties.name
+    ).map(feature => {
+      const [lon, lat] = feature.geometry.coordinates;
+      const matches = countryGeo ? window.MyAtlasGeo.findRegionsAt(countryGeo, lon, lat) : [];
+      return {
+        name: feature.properties.name,
+        state: feature.properties.state || feature.properties.county || '',
+        country: feature.properties.country || country.name,
+        longitude: lon,
+        latitude: lat,
+        region: matches.length === 1 ? window.MyAtlasGeo.getRegionName(matches[0]) : '',
+        regionMatchCount: matches.length
+      };
+    });
+    resultsNode.innerHTML = currentCityResults.length
+      ? currentCityResults.map((item, index) =>
+          '<button type="button" class="city-result" data-city-index="' + index + '">' +
+          '<strong>' + esc(item.name) + '</strong><small>' +
+          esc(item.region || item.state || (item.regionMatchCount > 1 ? 'Несколько границ' : 'Регион не определён')) +
+          '</small></button>'
+        ).join('')
+      : '<div class="empty-state compact">Ничего не найдено. Попробуйте другое написание.</div>';
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    resultsNode.textContent = 'Не удалось выполнить поиск: ' + error.message;
+  }
+}
+function chooseCityResult(index) {
+  const item = currentCityResults[index];
+  if (!item || !selectedCountry) return;
+  $('placeForm').reset();
+  $('placeType').value = 'city';
+  $('placeDialogTitle').textContent = 'Добавить город';
+  $('placeName').placeholder = 'Название города';
+  $('placeName').value = item.name;
+  $('placeCountry').value = selectedCountry.name;
+  $('placeCountryCode').value = selectedCountry.code;
+  $('placeRegion').value = item.region || item.state;
+  $('placeCity').value = '';
+  placeDialog.showModal();
+}
+
 function countryHasRecords(feature) {
   const country = { name: countryName(feature), code: countryCode(feature) };
   return data.places.some(p => belongsToCountry(p, country));
@@ -165,6 +241,9 @@ function renderCountryDialog() {
 }
 function openCountry(feature) {
   selectedCountry = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
+  $('citySearchInput').value = '';
+  $('citySearchResults').textContent = '';
+  currentCityResults = [];
   $('countryTitle').textContent = selectedCountry.name;
   renderCountryDialog();
   countryDialog.showModal();
@@ -232,8 +311,28 @@ $('closeCountryDialog').addEventListener('click', () => countryDialog.close());
 countryDialog.addEventListener('close', () => {
   regionRequestToken++;
   if (regionLayer) { map.removeLayer(regionLayer); regionLayer = null; }
+  if (citySearchController) citySearchController.abort();
+  if (citySearchTimer) clearTimeout(citySearchTimer);
+  selectedCountryGeo = null;
+  selectedCountry = null;
+  currentCityResults = [];
   const hint = document.querySelector('.map-hint');
   if (hint) hint.textContent = 'Выберите страну, чтобы посмотреть её административные регионы и записи о посещениях.';
+});
+$('citySearchInput').addEventListener('input', event => {
+  const query = event.target.value.trim();
+  if (citySearchTimer) clearTimeout(citySearchTimer);
+  if (citySearchController) citySearchController.abort();
+  currentCityResults = [];
+  if (query.length < 2) {
+    $('citySearchResults').textContent = query ? 'Введите ещё хотя бы одну букву.' : '';
+    return;
+  }
+  citySearchTimer = setTimeout(() => searchCities(query), 350);
+});
+$('citySearchResults').addEventListener('click', event => {
+  const button = event.target.closest('[data-city-index]');
+  if (button) chooseCityResult(Number(button.dataset.cityIndex));
 });
 $('addCountryCityBtn').addEventListener('click', () => openPlaceDialog('city', true));
 $('addCountryRegionBtn').addEventListener('click', () => openPlaceDialog('region', true));
