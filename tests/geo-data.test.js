@@ -136,3 +136,10 @@ test('extracts ISO-3 from the current basemap property schema', () => {
   assert.equal(api.getCountryISO3({ ISO_A3: 'DEU' }), 'DEU');
   assert.equal(api.getCountryISO3({ 'ISO3166-1-Alpha-3': '-99' }), null);
 });
+
+test('extracts ISO-2 for country-scoped geocoding', () => {
+  const { api } = makeGeoModule({ responses: [] });
+  assert.equal(api.getCountryISO2({ 'ISO3166-1-Alpha-2': 'fr' }), 'FR');
+  assert.equal(api.getCountryISO2({ ISO_A2: 'US' }), 'US');
+  assert.equal(api.getCountryISO2({ 'ISO3166-1-Alpha-2': '-99' }), null);
+});
