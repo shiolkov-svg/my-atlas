@@ -129,3 +129,10 @@ test('supports multipolygon regions and returns all boundary matches', () => {
   assert.equal(api.findRegionsAt(collection, 11, 1).length, 1);
   assert.equal(api.findRegionsAt(collection, 1, 1).length, 2);
 });
+
+test('extracts ISO-3 from the current basemap property schema', () => {
+  const { api } = makeGeoModule({ responses: [] });
+  assert.equal(api.getCountryISO3({ 'ISO3166-1-Alpha-3': 'fra' }), 'FRA');
+  assert.equal(api.getCountryISO3({ ISO_A3: 'DEU' }), 'DEU');
+  assert.equal(api.getCountryISO3({ 'ISO3166-1-Alpha-3': '-99' }), null);
+});
