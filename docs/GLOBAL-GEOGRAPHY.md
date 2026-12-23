@@ -101,3 +101,22 @@ node scripts/audit-geography.js artifacts --geometry
 ```
 
 This is a structural sanity check, not a topological proof: self-intersections, gaps, overlaps, coastline precision, and administrative correctness still require GIS-level validation.
+
+## ADM1 geometry validation result (23 Dec 2026)
+
+A second full sweep downloaded and structurally checked the simplified ADM1 GeoJSON for all 197 countries/territories with an ADM1 metadata record:
+
+| Check | Result |
+|---|---:|
+| ADM1 GeoJSON files checked | 197 / 197 |
+| Region features | 3,236 |
+| Polygon features | 2,471 |
+| MultiPolygon features | 765 |
+| Coordinate pairs inspected | 3,670,483 |
+| Features missing geometry | 0 |
+| Features missing region names | 0 |
+| Coordinate pairs outside lon/lat bounds | 0 |
+| Unclosed polygon rings | 0 |
+| Failed geometry downloads | 0 |
+
+This confirms strong structural consistency for the current ADM1 source files. It does not prove there are no overlaps, gaps, self-intersections, or incorrect real-world boundaries; those require topology and reference-data comparison.
