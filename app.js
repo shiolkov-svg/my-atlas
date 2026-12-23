@@ -369,6 +369,10 @@ document.querySelectorAll('[data-admin-level]').forEach(button => {
     document.querySelectorAll('[data-admin-level]').forEach(item =>
       item.classList.toggle('active', item === button)
     );
+    if (citySearchController) citySearchController.abort();
+    $('citySearchInput').value = '';
+    $('citySearchResults').textContent = '';
+    currentCityResults = [];
     if (selectedCountry) showCountryRegions(selectedCountry, selectedAdminLevel);
   });
 });
