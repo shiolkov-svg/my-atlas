@@ -51,3 +51,24 @@ GitHub Actions can run the audit manually or monthly. The report is uploaded as 
 ## Basemap compatibility correction
 
 The first full audit exposed a schema mismatch: the basemap now publishes ISO codes as `ISO3166-1-Alpha-3` and `ISO3166-1-Alpha-2`, and its default branch is `main`. The app and audit runner now use that current URL and property schema; ISO-3/ISO-2 extraction is centralized and covered by unit tests. The initial audit report with zero recognized codes was discarded as invalid; the corrected audit is running separately.
+
+## First corrected global coverage result (23 Dec 2026)
+
+The metadata-only audit completed against 258 basemap features:
+
+| Metric | Result |
+|---|---:|
+| Unique ISO-3 countries/territories checked | 238 |
+| Basemap features without a usable ISO-3 code | 20 |
+| ADM1 metadata available | 197 / 238 (82.8%) |
+| ADM2 metadata available | 179 / 238 (75.2%) |
+| ADM3 metadata available | 79 / 238 (33.2%) |
+
+Examples confirmed in the source catalogue:
+- France: ADM1, ADM2, ADM3.
+- Germany: ADM1, ADM2, ADM3.
+- Uzbekistan: ADM1, ADM2; no ADM3 record.
+- United States: ADM1 and ADM2; no ADM3 record.
+- Australia: ADM1 and ADM2; no ADM3 record.
+
+These figures measure metadata availability only, not geometric correctness, freshness, naming quality, or whether a country's administrative hierarchy matches the labels expected by users. Twenty basemap features without an unambiguous ISO-3 code need a separate territory/code reconciliation pass. The complete JSON/CSV output is retained as a GitHub Actions artifact for 30 days.
