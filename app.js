@@ -104,7 +104,7 @@ async function searchCities(query) {
   if (citySearchController) citySearchController.abort();
   const controller = new AbortController();
   citySearchController = controller;
-  const params = new URLSearchParams({ q:query, limit:'8', lang:'ru', countrycode:country.iso2.toLowerCase() });
+  const params = new URLSearchParams({ q:query, limit:'8', lang:'ru', countrycode:country.iso2.toUpperCase() });
   params.append('layer', 'city');
   params.append('layer', 'locality');
   resultsNode.textContent = 'Ищем города…';
