@@ -472,6 +472,41 @@ $('addCountryCityBtn').addEventListener('click', () => openPlaceDialog('city', t
 $('addCountryRegionBtn').addEventListener('click', () => openPlaceDialog('region', true));
 $('addCountryPlaceBtn').addEventListener('click', () => openPlaceDialog('place', true));
 
+
+async function geocodeSavedCities() {
+  const pending = data.places.filter(p => p.type === 'city' && p.name &&
+    (p.latitude === null || p.latitude === undefined || p.longitude === null || p.longitude === undefined));
+  if (!pending.length) return;
+  let changed = false;
+  for (const place of pending) {
+    const query = [place.name, place.country].filter(Boolean).join(', ');
+    try {
+      const params = new URLSearchParams({ q:query, limit:'5', lang:'ru' });
+      params.append('layer', 'city');
+      params.append('layer', 'locality');
+      const response = await fetch('https://photon.komoot.io/api/?' + params.toString());
+      if (!response.ok) continue;
+      const geo = await response.json();
+      const candidates = (geo.features || []).filter(f => f.geometry && f.geometry.type === 'Point' && f.properties);
+      const match = candidates.find(f => !place.country || !f.properties.country ||
+        norm(f.properties.country) === norm(place.country)) || candidates[0];
+      if (!match) continue;
+      const [longitude, latitude] = match.geometry.coordinates;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+      place.latitude = latitude;
+      place.longitude = longitude;
+      if (!place.country && match.properties.country) place.country = match.properties.country;
+      if (!place.region) place.region = match.properties.state || match.properties.county || '';
+      changed = true;
+    } catch (_) { /* Existing records remain intact if geocoding is unavailable. */ }
+    await new Promise(resolve => setTimeout(resolve, 350));
+  }
+  if (changed) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    render();
+  }
+}
+
 function exportData() {
   const blob = new Blob([JSON.stringify({ app:'MY ATLAS', version:3, exportedAt:new Date().toISOString(), ...data }, null, 2)], { type:'application/json' });
   const url = URL.createObjectURL(blob);
@@ -530,6 +565,7 @@ $('locateBtn').addEventListener('click', () => {
 });
 
 render();
+geocodeSavedCities();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
