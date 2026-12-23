@@ -1,6 +1,8 @@
 name: Geography coverage audit
 
 on:
+  push:
+    branches: [feature/global-geography-foundation]
   workflow_dispatch:
   schedule:
     - cron: '17 4 1 * *'
@@ -18,7 +20,7 @@ jobs:
         with:
           node-version: 22
       - name: Audit all mapped countries and territories
-        run: node scripts/audit-geography.js artifacts
+        run: node scripts/audit-geography.js artifacts --geometry
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
         with:
