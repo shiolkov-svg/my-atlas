@@ -2,7 +2,9 @@ const STORAGE_KEY = 'my-atlas-data-v02';
 const emptyData = () => ({ visitedCountries: [], places: [] });
 let data = loadData();
 let selectedCountry = null;
-let countryLayer = null;\nlet regionLayer = null;\nlet regionRequestToken = 0;
+let countryLayer = null;
+let regionLayer = null;
+let regionRequestToken = 0;
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -19,7 +21,8 @@ function loadData() {
 function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render();
-  if (countryLayer) countryLayer.setStyle(styleCountry);\n  if (regionLayer) regionLayer.setStyle(styleRegion);
+  if (countryLayer) countryLayer.setStyle(styleCountry);
+  if (regionLayer) regionLayer.setStyle(styleRegion);
 }
 function esc(s = '') {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,7 +33,8 @@ function countryName(feature) {
 }
 function countryCode(feature) {
   const p = feature.properties || {};
-  const candidates = [p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];\n  return candidates.find(v => /^[A-Z]{3}$/i.test(String(v || '')) && String(v) !== '-99') || countryName(feature);
+  const candidates = [p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];
+  return candidates.find(v => /^[A-Z]{3}$/i.test(String(v || '')) && String(v) !== '-99') || countryName(feature);
 }
 function norm(s) {
   return String(s || '').trim().toLocaleLowerCase('ru').replace(/\s+/g, ' ');
