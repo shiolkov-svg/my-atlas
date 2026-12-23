@@ -4,7 +4,7 @@
 
 - Added `geo-data.js`: a shared administrative geography service for first-level subdivisions (ADM1).
 - Uses the open geoBoundaries gbOpen dataset. It requests a country's ADM1 metadata and then its GeoJSON only when that country is opened.
-- Keeps downloaded country geometry in browser localStorage, with an in-memory cache for the current session.
+- Uses the source's simplified GeoJSON geometry to keep browser rendering and download sizes manageable; keeps downloaded country geometry in browser localStorage, with an in-memory cache for the current session.\n- Retains each boundary's source, represented year, and licence metadata in the loaded feature properties.
 - Integrates the ADM1 polygons into the Leaflet map. Clicking a region opens a prefilled region visit record; saved region records are highlighted independently of the country.
 - Leaves the existing `my-atlas-data-v02` storage key and the user's visit-record format intact.
 
@@ -26,3 +26,4 @@ This is a first working layer, not yet a claim that every territory and every su
 ## Privacy and cost
 
 No account, paid key, or server is introduced. Geometry is fetched from a public dataset on demand and cached in the browser. Existing visit data remains local to the browser.
+\n## Source spot-check (23 Dec 2026)\n\nThe live API metadata endpoint was checked for France (13 ADM1 units), Germany (16), and Uzbekistan (14). The source also reports a current global catalogue spanning 234 ISO codes and 719 boundary metadata records across levels. This is catalogue coverage, not a guarantee that every country has every level.\n
