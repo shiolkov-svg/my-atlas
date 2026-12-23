@@ -191,11 +191,11 @@ function uniqueBy(items, keyFn) {
 }
 function getCityEntries() {
   const entries = data.places.filter(p => p.type === 'city' && p.name);
-  return uniqueBy(entries, p => `${norm(p.country)}|${p.adminLevel || 'ADM1'}|${norm(p.name)}`);
+  return uniqueBy(entries, p => `${norm(p.country)}|${norm(p.name)}`);
 }
 function getRegionEntries() {
   const entries = data.places.filter(p => p.type === 'region' && p.name);
-  return uniqueBy(entries, p => `${norm(p.country)}|${norm(p.name)}`);
+  return uniqueBy(entries, p => `${norm(p.country)}|${p.adminLevel || 'ADM1'}|${norm(p.name)}`);
 }
 function renderVisitedMarkers() {
   if (visitedMarkersLayer) { map.removeLayer(visitedMarkersLayer); visitedMarkersLayer = null; }
@@ -269,7 +269,7 @@ function renderCountryDialog() {
   }
   const typeNames = { city:'Город', region:'Регион', place:'Место' };
   list.innerHTML = records.map(p =>
-    `<div class="country-place-row"><div><strong>${esc(p.name)}</strong><small>${typeNames[p.type] || 'Место'}${p.region ? ' · ' + esc(p.region) : ''}${p.date ? ' · ' + esc(p.date) : ''}</small></div></div>`
+    `<div class="country-place-row"><div><strong>${esc(p.name)}</strong><small>${p.type === 'region' ? 'Уровень ' + (p.adminLevel || 'ADM1') : (typeNames[p.type] || 'Место')}${p.region ? ' · ' + esc(p.region) : ''}${p.date ? ' · ' + esc(p.date) : ''}</small></div></div>`
   ).join('');
 }
 function openCountry(feature) {
