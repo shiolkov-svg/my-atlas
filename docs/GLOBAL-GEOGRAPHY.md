@@ -120,3 +120,13 @@ A second full sweep downloaded and structurally checked the simplified ADM1 GeoJ
 | Failed geometry downloads | 0 |
 
 This confirms strong structural consistency for the current ADM1 source files. It does not prove there are no overlaps, gaps, self-intersections, or incorrect real-world boundaries; those require topology and reference-data comparison.
+
+## ADM1–ADM3 map selection
+
+The same on-demand loader now supports ADM1, ADM2, and ADM3 with separate local caches. The country panel exposes a level selector; the selected level is rendered as polygons, and a clicked polygon creates a visit record tagged with its administrative level. Existing records without a level are treated as ADM1. The panel displays the boundary source, licence, and represented year from the selected dataset.
+
+Manual checks:
+1. In France or Germany, switch among levels 1, 2, and 3; each level should load its own boundaries.
+2. In Uzbekistan, switch to level 3; the app should show a clear unavailable-data message and remain usable.
+3. Mark a unit at ADM2, switch back to ADM1, and verify the ADM2 record is not incorrectly highlighted as an ADM1 region.
+4. Reopen the country; the last saved record should persist and the correct level should be highlighted when selected.
