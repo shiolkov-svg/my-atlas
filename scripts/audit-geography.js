@@ -106,6 +106,11 @@ async function main() {
       withoutIso3: entries.filter(item => !item.iso3).length,
       byLevel: Object.fromEntries(LEVELS.map(level => [level, results.filter(item => item.levels[level].available).length]))
     },
+    unmappedBasemapFeatures: source.body.features.filter(feature => !iso3(feature.properties || {})).map(feature => ({
+      name: (feature.properties || {}).name || 'Unknown territory',
+      iso2: (feature.properties || {})['ISO3166-1-Alpha-2'] || null,
+      reason: 'No usable ISO-3 code in the basemap source'
+    })),
     countries: results
   };
 
