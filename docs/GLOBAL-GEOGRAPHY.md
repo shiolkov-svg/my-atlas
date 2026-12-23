@@ -47,3 +47,7 @@ The output contains:
 - `geography-coverage.csv` — country-by-country coverage matrix.
 
 GitHub Actions can run the audit manually or monthly. The report is uploaded as a workflow artifact for 30 days. The audit is intentionally separate from normal app startup so the map never has to wait for hundreds of metadata requests.
+
+## Basemap compatibility correction
+
+The first full audit exposed a schema mismatch: the basemap now publishes ISO codes as `ISO3166-1-Alpha-3` and `ISO3166-1-Alpha-2`, and its default branch is `main`. The app and audit runner now use that current URL and property schema; ISO-3/ISO-2 extraction is centralized and covered by unit tests. The initial audit report with zero recognized codes was discarded as invalid; the corrected audit is running separately.
