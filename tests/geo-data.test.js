@@ -39,7 +39,7 @@ test('loads a country ADM1 dataset and caches its geometry', async () => {
   assert.equal(first.features.length, 2);
   assert.equal(second.features.length, 2);
   assert.equal(calls.length, 2, 'second call should use memory cache');
-  assert.ok(storage['my-atlas-geo-adm1-v1:FRA']);
+  assert.ok(storage['my-atlas-geo-adm1-v2:FRA']);
   assert.equal(first.features[0].properties.__myAtlasName, 'Île-de-France');
   assert.equal(first.features[0].properties.__myAtlasSource, 'test-source');
 });
@@ -48,7 +48,7 @@ test('loads previously cached geometry without network access', async () => {
   const cached = JSON.stringify(sample);
   const { api, calls } = makeGeoModule({
     responses: [],
-    storage: { 'my-atlas-geo-adm1-v1:DEU': cached }
+    storage: { 'my-atlas-geo-adm1-v2:DEU': cached }
   });
   const result = await api.loadADM1('DEU');
   assert.equal(result.features.length, 2);
