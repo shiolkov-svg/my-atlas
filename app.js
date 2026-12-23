@@ -30,7 +30,7 @@ function countryName(feature) {
 }
 function countryCode(feature) {
   const p = feature.properties || {};
-  return p.ISO_A3 || p.ADM0_A3 || p.iso_a3 || countryName(feature);
+  const candidates = [p.ISO_A3, p.ADM0_A3, p.iso_a3, p.ISO_A3_EH, p.SOV_A3];\n  return candidates.find(v => /^[A-Z]{3}$/i.test(String(v || '')) && String(v) !== '-99') || countryName(feature);
 }
 function norm(s) {
   return String(s || '').trim().toLocaleLowerCase('ru').replace(/\s+/g, ' ');
