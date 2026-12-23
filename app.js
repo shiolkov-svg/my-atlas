@@ -300,6 +300,80 @@ function openPlaceDialog(type = 'place', fromCountry = false) {
   }
   placeDialog.showModal();
 }
+
+const autocompleteState = new Map();
+function attachGeoAutocomplete(inputId, kind) {
+  const input = $(inputId);
+  const results = $(inputId + 'Suggestions');
+  if (!input || !results) return;
+  let timer = null;
+  let controller = null;
+  let items = [];
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    if (controller) controller.abort();
+    const query = input.value.trim();
+    results.innerHTML = '';
+    if (query.length < 2 || (inputId === 'placeName' && $('placeType').value !== 'city')) return;
+    timer = setTimeout(async () => {
+      controller = new AbortController();
+      const params = new URLSearchParams({ q:query, limit:'6', lang:'ru' });
+      if (kind === 'city') {
+        params.append('layer', 'city');
+        params.append('layer', 'locality');
+      } else if (kind === 'region') {
+        params.append('layer', 'state');
+      } else {
+        params.append('layer', 'country');
+      }
+      try {
+        const response = await fetch('https://photon.komoot.io/api/?' + params.toString(), { signal:controller.signal });
+        if (!response.ok) throw new Error('Поиск временно недоступен');
+        const geo = await response.json();
+        items = (geo.features || []).filter(f => f && f.geometry && f.geometry.type === 'Point' && f.properties && f.properties.name)
+          .map(f => ({ name:f.properties.name, country:f.properties.country || '', state:f.properties.state || f.properties.county || '', countrycode:f.properties.countrycode || '', coordinates:f.geometry.coordinates }));
+        results.innerHTML = items.length ? items.map((item,index) =>
+          '<button type="button" class="geo-suggestion" data-geo-index="' + index + '">' +
+          '<strong>' + esc(item.name) + '</strong><small>' +
+          esc([item.state,item.country].filter(Boolean).join(' · ') || (kind === 'country' ? 'Страна' : '')) +
+          '</small></button>'
+        ).join('') : '<div class="geo-suggestion-empty">Нет совпадений</div>';
+      } catch (error) {
+        if (error.name !== 'AbortError') results.textContent = 'Подсказки временно недоступны';
+      }
+    }, 300);
+  });
+  results.addEventListener('click', event => {
+    const button = event.target.closest('[data-geo-index]');
+    if (!button) return;
+    const item = items[Number(button.dataset.geoIndex)];
+    if (!item) return;
+    if (kind === 'country') {
+      $('placeCountry').value = item.name;
+      $('placeCountryCode').value = '';
+    } else if (kind === 'region') {
+      $('placeRegion').value = item.name;
+      if (item.country) $('placeCountry').value = item.country;
+    } else {
+      if (inputId === 'placeName') $('placeName').value = item.name;
+      else $('placeCity').value = item.name;
+      if (item.country) $('placeCountry').value = item.country;
+      if (item.state) $('placeRegion').value = item.state;
+      $('placeLatitude').value = item.coordinates[1];
+      $('placeLongitude').value = item.coordinates[0];
+      if (selectedCountry && item.country && norm(item.country) === norm(selectedCountry.name)) {
+        $('placeCountryCode').value = selectedCountry.code;
+      }
+    }
+    results.innerHTML = '';
+    input.blur();
+  });
+}
+attachGeoAutocomplete('placeName', 'city');
+attachGeoAutocomplete('placeCountry', 'country');
+attachGeoAutocomplete('placeRegion', 'region');
+attachGeoAutocomplete('placeCity', 'city');
+
 function savePlace(e) {
   if (e.submitter && e.submitter.id !== 'savePlaceBtn') return;
   e.preventDefault();
@@ -319,8 +393,10 @@ function savePlace(e) {
     longitude: $('placeLongitude').value === '' ? null : Number($('placeLongitude').value),
     note: $('placeNote').value.trim()
   });
+  const saved = data.places[data.places.length - 1];
   saveData();
   placeDialog.close();
+  if (saved.latitude !== null && saved.longitude !== null) map.setView([saved.latitude, saved.longitude], Math.max(map.getZoom(), 7));
   if (selectedCountry && countryDialog.open) renderCountryDialog();
 }
 
