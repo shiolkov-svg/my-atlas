@@ -2,7 +2,7 @@
 'use strict';
 
 // Global source-coverage audit for all country/territory features in the atlas basemap.
-// Checks metadata availability for ADM1–ADM3 without downloading polygon files.
+// Checks metadata availability and, when requested, structural integrity of every available ADM1–ADM3 GeoJSON.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -111,7 +111,7 @@ async function checkLevel(code, level, includeGeometry = false) {
         hasGeoJSON: Boolean(geometryURL),
         checkedAt: new Date().toISOString()
       };
-      if (includeGeometry && level === 'ADM1' && geometryURL) {
+      if (includeGeometry && geometryURL) {
         const geometry = await getJSON(geometryURL);
         record.geometryCheck = geometry.ok
           ? inspectGeometry(geometry.body)
@@ -156,7 +156,7 @@ async function main() {
   const report = {
     generatedAt: new Date().toISOString(),
     source: { countries: COUNTRIES_URL, boundaries: API_ROOT },
-    methodology: includeGeometry ? 'Metadata availability for ADM1–ADM3 plus simplified ADM1 GeoJSON geometry validation.' : 'Metadata-only availability check for ADM1–ADM3; polygon files are not downloaded.',
+    methodology: includeGeometry ? 'Metadata availability for ADM1–ADM3 plus structural validation of every available simplified ADM1–ADM3 GeoJSON.' : 'Metadata-only availability check for ADM1–ADM3; polygon files are not downloaded.',
     totals: {
       basemapFeatures: entries.length,
       uniqueIso3: countries.length,
@@ -174,18 +174,31 @@ async function main() {
   const outDir = path.resolve(outDirArg);
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(path.join(outDir, 'geography-coverage.json'), JSON.stringify(report, null, 2));
-  const csvRows = ['country,iso3,adm1,adm2,adm3,adm1_source,adm1_year,adm1_features,adm1_bad_coordinate_pairs,adm1_missing_names,adm1_unclosed_rings'];
+  const geometryColumns = LEVELS.flatMap(level => [
+    level.toLowerCase() + '_features',
+    level.toLowerCase() + '_bad_coordinate_pairs',
+    level.toLowerCase() + '_missing_names',
+    level.toLowerCase() + '_unclosed_rings',
+    level.toLowerCase() + '_geometry_downloaded'
+  ]);
+  const csvRows = ['country,iso3,adm1,adm2,adm3,' + geometryColumns.join(',')];
   for (const item of results) {
     const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+    const geometryValues = LEVELS.flatMap(level => {
+      const check = item.levels[level].geometryCheck;
+      return check ? [
+        check.featureCount ?? '',
+        check.invalidCoordinatePairs ?? '',
+        check.missingNames ?? '',
+        check.unclosedRings ?? '',
+        check.validFeatureCollection === true ? 'yes' : 'no'
+      ] : ['', '', '', '', ''];
+    });
     csvRows.push([
       quote(item.name), item.iso3,
       ...LEVELS.map(level => item.levels[level].available ? 'yes' : 'no'),
-      quote(item.levels.ADM1.source), quote(item.levels.ADM1.year),
-      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.featureCount || 0 : '',
-      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.invalidCoordinatePairs || 0 : '',
-      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.missingNames || 0 : '',
-      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.unclosedRings || 0 : ''
-    ].join(','));
+      ...geometryValues
+    ].map(quote).join(','));
   }
   await fs.writeFile(path.join(outDir, 'geography-coverage.csv'), csvRows.join('\n') + '\n');
   console.log(JSON.stringify(report.totals, null, 2));
