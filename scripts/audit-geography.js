@@ -46,50 +46,102 @@ async function mapLimit(items, limit, worker) {
 }
 
 function inspectGeometry(geo) {
-  const stats = { featureCount:0, polygonCount:0, multipolygonCount:0, otherGeometryCount:0,
-    missingGeometry:0, missingNames:0, coordinatePairs:0, invalidCoordinatePairs:0,
-    unclosedRings:0, invalidCoordinateSamples:[] };
-  const walk = value => {
-    if (!Array.isArray(value)) return;
-    if (typeof value[0] === 'number' && typeof value[1] === 'number') {
-      stats.coordinatePairs++;
-      if (!Number.isFinite(value[0]) || !Number.isFinite(value[1]) ||
-          value[0] < -180.000001 || value[0] > 180.000001 || value[1] < -90.000001 || value[1] > 90.000001) {
-        stats.invalidCoordinatePairs++;
-        if (stats.invalidCoordinateSamples.length < 8) stats.invalidCoordinateSamples.push(value.slice(0, 2));
-      }
+  const stats = {
+    featureCount: 0, polygonCount: 0, multipolygonCount: 0, otherGeometryCount: 0,
+    missingGeometry: 0, invalidGeometry: 0, emptyGeometry: 0, missingNames: 0,
+    coordinatePairs: 0, invalidCoordinatePairs: 0, ringCount: 0,
+    unclosedRings: 0, invalidRings: 0, invalidCoordinateSamples: []
+  };
+  const positionIsValid = position => {
+    if (!Array.isArray(position) || position.length < 2 ||
+        typeof position[0] !== 'number' || typeof position[1] !== 'number') return false;
+    stats.coordinatePairs++;
+    const valid = Number.isFinite(position[0]) && Number.isFinite(position[1]) &&
+      position[0] >= -180.000001 && position[0] <= 180.000001 &&
+      position[1] >= -90.000001 && position[1] <= 90.000001;
+    if (!valid) {
+      stats.invalidCoordinatePairs++;
+      if (stats.invalidCoordinateSamples.length < 8) stats.invalidCoordinateSamples.push(position.slice(0, 2));
+    }
+    return valid;
+  };
+  const inspectLine = line => {
+    if (!Array.isArray(line) || line.length < 2) {
+      stats.invalidGeometry++;
       return;
     }
-    value.forEach(walk);
+    for (const position of line) if (!positionIsValid(position)) stats.invalidGeometry++;
+  };
+  const inspectRing = ring => {
+    stats.ringCount++;
+    if (!Array.isArray(ring) || ring.length < 4) {
+      stats.invalidRings++;
+      return;
+    }
+    let valid = true;
+    for (const position of ring) if (!positionIsValid(position)) valid = false;
+    const first = ring[0], last = ring[ring.length - 1];
+    if (!Array.isArray(first) || !Array.isArray(last) ||
+        first.length < 2 || last.length < 2 ||
+        Math.abs(first[0] - last[0]) > 1e-8 ||
+        Math.abs(first[1] - last[1]) > 1e-8) stats.unclosedRings++;
+    if (!valid) stats.invalidRings++;
   };
   if (!geo || geo.type !== 'FeatureCollection' || !Array.isArray(geo.features)) {
-    return { validFeatureCollection:false, ...stats };
+    return { validFeatureCollection: false, ...stats };
   }
   stats.featureCount = geo.features.length;
   for (const feature of geo.features) {
     const geometry = feature && feature.geometry;
-    if (!geometry || !Array.isArray(geometry.coordinates)) {
-      stats.missingGeometry++;
-      continue;
-    }
-    if (geometry.type === 'Polygon') stats.polygonCount++;
-    else if (geometry.type === 'MultiPolygon') stats.multipolygonCount++;
-    else stats.otherGeometryCount++;
-    const properties = feature.properties || {};
+    const properties = feature && feature.properties || {};
     if (!(properties.shapeName || properties.shapeNameAlt || properties.NAME_1 || properties.name)) {
       stats.missingNames++;
     }
-    walk(geometry.coordinates);
-    const checkRing = ring => {
-      if (!Array.isArray(ring) || ring.length < 4) { stats.unclosedRings++; return; }
-      const first = ring[0], last = ring[ring.length - 1];
-      if (!Array.isArray(first) || !Array.isArray(last) ||
-          Math.abs(first[0] - last[0]) > 1e-8 || Math.abs(first[1] - last[1]) > 1e-8) stats.unclosedRings++;
-    };
-    if (geometry.type === 'Polygon') geometry.coordinates.forEach(checkRing);
-    if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => polygon.forEach(checkRing));
+    if (!geometry || typeof geometry.type !== 'string' || !Array.isArray(geometry.coordinates)) {
+      stats.missingGeometry++;
+      continue;
+    }
+    const coords = geometry.coordinates;
+    if (!coords.length) stats.emptyGeometry++;
+    switch (geometry.type) {
+      case 'Polygon':
+        stats.polygonCount++;
+        if (!Array.isArray(coords)) { stats.invalidGeometry++; break; }
+        coords.forEach(inspectRing);
+        break;
+      case 'MultiPolygon':
+        stats.multipolygonCount++;
+        coords.forEach(polygon => {
+          if (!Array.isArray(polygon) || !polygon.length) { stats.invalidGeometry++; return; }
+          polygon.forEach(inspectRing);
+        });
+        break;
+      case 'LineString':
+        stats.otherGeometryCount++;
+        inspectLine(coords);
+        break;
+      case 'MultiLineString':
+        stats.otherGeometryCount++;
+        coords.forEach(inspectLine);
+        break;
+      case 'Point':
+        stats.otherGeometryCount++;
+        if (!positionIsValid(coords)) stats.invalidGeometry++;
+        break;
+      case 'MultiPoint':
+        stats.otherGeometryCount++;
+        coords.forEach(position => { if (!positionIsValid(position)) stats.invalidGeometry++; });
+        break;
+      case 'GeometryCollection':
+        stats.otherGeometryCount++;
+        stats.invalidGeometry++;
+        break;
+      default:
+        stats.otherGeometryCount++;
+        stats.invalidGeometry++;
+    }
   }
-  return { validFeatureCollection:true, ...stats };
+  return { validFeatureCollection: true, ...stats };
 }
 
 async function checkLevel(code, level, includeGeometry = false) {
