@@ -53,7 +53,10 @@
           ...f.properties,
           __myAtlasName: f.properties.shapeName || f.properties.shapeNameAlt ||
             f.properties.NAME_1 || f.properties.name || 'Регион',
-          __myAtlasCode: f.properties.shapeISO || f.properties.shapeID || '',\n          __myAtlasSource: metadata.boundarySource || 'geoBoundaries',\n          __myAtlasLicense: metadata.boundaryLicense || 'Check source metadata',\n          __myAtlasYear: metadata.boundaryYearRepresented || metadata.boundaryYear || ''
+          __myAtlasCode: f.properties.shapeISO || f.properties.shapeID || '',
+          __myAtlasSource: metadata.boundarySource || 'geoBoundaries',
+          __myAtlasLicense: metadata.boundaryLicense || 'Check source metadata',
+          __myAtlasYear: metadata.boundaryYearRepresented || metadata.boundaryYear || ''
         }
       }))
     };
