@@ -85,3 +85,19 @@ Additional manual checks:
 3. Save and reload; the city marker should remain at the saved coordinates.
 4. Change country while a search is pending; stale results must not replace the new country's results.
 5. Close the country dialog while a request is pending; no stale region layer or result should reappear.
+
+## Optional ADM1 geometry validation
+
+The audit runner supports `--geometry`. In this mode it downloads the simplified ADM1 GeoJSON for every country with an available ADM1 record and checks:
+- valid FeatureCollection structure;
+- feature count and Polygon/MultiPolygon counts;
+- missing geometries and missing region names;
+- coordinate pairs outside longitude/latitude bounds.
+
+Run:
+
+```bash
+node scripts/audit-geography.js artifacts --geometry
+```
+
+This is a structural sanity check, not a topological proof: self-intersections, gaps, overlaps, coastline precision, and administrative correctness still require GIS-level validation.
