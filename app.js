@@ -164,7 +164,7 @@ function renderCountryDialog() {
   ).join('');
 }
 function openCountry(feature) {
-  selectedCountry = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || '') };
+  selectedCountry = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
   $('countryTitle').textContent = selectedCountry.name;
   renderCountryDialog();
   countryDialog.showModal();
