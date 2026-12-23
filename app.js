@@ -9,6 +9,7 @@ let selectedCountryGeo = null;
 let citySearchTimer = null;
 let citySearchController = null;
 let currentCityResults = [];
+let visitedMarkersLayer = null;
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -160,6 +161,8 @@ function chooseCityResult(index) {
   $('placeCountryCode').value = selectedCountry.code;
   $('placeRegion').value = item.region || item.state;
   $('placeCity').value = '';
+  $('placeLatitude').value = item.latitude;
+  $('placeLongitude').value = item.longitude;
   placeDialog.showModal();
 }
 
@@ -188,6 +191,26 @@ function getRegionEntries() {
   const entries = data.places.filter(p => p.type === 'region' && p.name);
   return uniqueBy(entries, p => `${norm(p.country)}|${norm(p.name)}`);
 }
+function renderVisitedMarkers() {
+  if (visitedMarkersLayer) { map.removeLayer(visitedMarkersLayer); visitedMarkersLayer = null; }
+  const located = data.places.filter(place =>
+    place.latitude !== null && place.latitude !== undefined &&
+    place.longitude !== null && place.longitude !== undefined &&
+    Number.isFinite(Number(place.latitude)) && Number.isFinite(Number(place.longitude)) &&
+    Number(place.latitude) >= -90 && Number(place.latitude) <= 90 &&
+    Number(place.longitude) >= -180 && Number(place.longitude) <= 180
+  );
+  if (!located.length) return;
+  visitedMarkersLayer = L.layerGroup(located.map(place =>
+    L.circleMarker([Number(place.latitude), Number(place.longitude)], {
+      radius:5, color:'#ffffff', weight:2, fillColor:'#3d6e54', fillOpacity:.96
+    }).bindPopup('<strong>' + esc(place.name) + '</strong>' +
+      (place.city || place.region || place.country ? '<br><small>' +
+        esc([place.city, place.region, place.country].filter(Boolean).join(' · ')) +
+        '</small>' : ''))
+  )).addTo(map);
+}
+
 function render() {
   const countries = new Set(data.places.filter(p => p.country).map(p => norm(p.country)));
   const cities = getCityEntries();
@@ -196,6 +219,7 @@ function render() {
   $('cityCount').textContent = cities.length;
   $('regionCount').textContent = regions.length;
   $('placeCount').textContent = data.places.filter(p => p.type === 'place').length;
+  renderVisitedMarkers();
 
   const cityList = $('visitedCitiesList');
   cityList.innerHTML = cities.length
@@ -276,6 +300,8 @@ function savePlace(e) {
     city: $('placeCity').value.trim(),
     date: $('placeDate').value,
     type: $('placeType').value,
+    latitude: $('placeLatitude').value === '' ? null : Number($('placeLatitude').value),
+    longitude: $('placeLongitude').value === '' ? null : Number($('placeLongitude').value),
     note: $('placeNote').value.trim()
   });
   saveData();
@@ -383,9 +409,12 @@ $('locateBtn').addEventListener('click', () => {
     setTimeout(() => {
       const b = document.getElementById('confirmGps');
       if (b) b.addEventListener('click', () => {
+        $('placeForm').reset();
         $('placeName').value = 'Моё местоположение';
         $('placeType').value = 'place';
         $('placeDialogTitle').textContent = 'Добавить место';
+        $('placeLatitude').value = latitude;
+        $('placeLongitude').value = longitude;
         $('placeDialog').showModal();
         map.closePopup();
       });
