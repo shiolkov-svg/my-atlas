@@ -45,7 +45,44 @@ async function mapLimit(items, limit, worker) {
   return output;
 }
 
-async function checkLevel(code, level) {
+function inspectGeometry(geo) {
+  const stats = { featureCount:0, polygonCount:0, multipolygonCount:0, otherGeometryCount:0,
+    missingGeometry:0, missingNames:0, coordinatePairs:0, invalidCoordinatePairs:0 };
+  const walk = value => {
+    if (!Array.isArray(value)) return;
+    if (typeof value[0] === 'number' && typeof value[1] === 'number') {
+      stats.coordinatePairs++;
+      if (!Number.isFinite(value[0]) || !Number.isFinite(value[1]) ||
+          value[0] < -180 || value[0] > 180 || value[1] < -90 || value[1] > 90) {
+        stats.invalidCoordinatePairs++;
+      }
+      return;
+    }
+    value.forEach(walk);
+  };
+  if (!geo || geo.type !== 'FeatureCollection' || !Array.isArray(geo.features)) {
+    return { validFeatureCollection:false, ...stats };
+  }
+  stats.featureCount = geo.features.length;
+  for (const feature of geo.features) {
+    const geometry = feature && feature.geometry;
+    if (!geometry || !Array.isArray(geometry.coordinates)) {
+      stats.missingGeometry++;
+      continue;
+    }
+    if (geometry.type === 'Polygon') stats.polygonCount++;
+    else if (geometry.type === 'MultiPolygon') stats.multipolygonCount++;
+    else stats.otherGeometryCount++;
+    const properties = feature.properties || {};
+    if (!(properties.shapeName || properties.shapeNameAlt || properties.NAME_1 || properties.name)) {
+      stats.missingNames++;
+    }
+    walk(geometry.coordinates);
+  }
+  return { validFeatureCollection:true, ...stats };
+}
+
+async function checkLevel(code, level, includeGeometry = false) {
   const url = API_ROOT + '/' + code + '/' + level + '/';
   let last = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -53,7 +90,7 @@ async function checkLevel(code, level) {
     if (result.ok) {
       const metadata = result.body;
       const geometryURL = metadata && (metadata.simplifiedGeometryGeoJSON || metadata.gjDownloadURL);
-      return {
+      const record = {
         available: Boolean(geometryURL),
         boundaryID: metadata && metadata.boundaryID || null,
         boundaryName: metadata && metadata.boundaryName || null,
@@ -64,6 +101,13 @@ async function checkLevel(code, level) {
         hasGeoJSON: Boolean(geometryURL),
         checkedAt: new Date().toISOString()
       };
+      if (includeGeometry && level === 'ADM1' && geometryURL) {
+        const geometry = await getJSON(geometryURL);
+        record.geometryCheck = geometry.ok
+          ? inspectGeometry(geometry.body)
+          : { downloaded:false, status:geometry.status || null, error:geometry.error || null };
+      }
+      return record;
     }
     last = result;
     if (result.status === 404) break;
@@ -73,6 +117,9 @@ async function checkLevel(code, level) {
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const outDirArg = args.find(arg => !arg.startsWith('--')) || 'artifacts';
+  const includeGeometry = args.includes('--geometry');
   const source = await getJSON(COUNTRIES_URL);
   if (!source.ok || !source.body || !Array.isArray(source.body.features)) {
     throw new Error('Cannot load the atlas country/territory catalogue: ' + JSON.stringify(source));
@@ -92,14 +139,14 @@ async function main() {
   const countries = [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
   const results = await mapLimit(countries, CONCURRENCY, async country => {
     const levels = {};
-    for (const level of LEVELS) levels[level] = await checkLevel(country.iso3, level);
+    for (const level of LEVELS) levels[level] = await checkLevel(country.iso3, level, includeGeometry);
     return { ...country, levels };
   });
 
   const report = {
     generatedAt: new Date().toISOString(),
     source: { countries: COUNTRIES_URL, boundaries: API_ROOT },
-    methodology: 'Metadata-only availability check for ADM1–ADM3; polygon files are not downloaded.',
+    methodology: includeGeometry ? 'Metadata availability for ADM1–ADM3 plus simplified ADM1 GeoJSON geometry validation.' : 'Metadata-only availability check for ADM1–ADM3; polygon files are not downloaded.',
     totals: {
       basemapFeatures: entries.length,
       uniqueIso3: countries.length,
@@ -114,16 +161,19 @@ async function main() {
     countries: results
   };
 
-  const outDir = path.resolve(process.argv[2] || 'artifacts');
+  const outDir = path.resolve(outDirArg);
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(path.join(outDir, 'geography-coverage.json'), JSON.stringify(report, null, 2));
-  const csvRows = ['country,iso3,adm1,adm2,adm3,adm1_source,adm1_year'];
+  const csvRows = ['country,iso3,adm1,adm2,adm3,adm1_source,adm1_year,adm1_features,adm1_bad_coordinate_pairs,adm1_missing_names'];
   for (const item of results) {
     const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
     csvRows.push([
       quote(item.name), item.iso3,
       ...LEVELS.map(level => item.levels[level].available ? 'yes' : 'no'),
-      quote(item.levels.ADM1.source), quote(item.levels.ADM1.year)
+      quote(item.levels.ADM1.source), quote(item.levels.ADM1.year),
+      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.featureCount || 0 : '',
+      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.invalidCoordinatePairs || 0 : '',
+      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.missingNames || 0 : ''
     ].join(','));
   }
   await fs.writeFile(path.join(outDir, 'geography-coverage.csv'), csvRows.join('\n') + '\n');
