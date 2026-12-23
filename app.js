@@ -2,6 +2,7 @@ const STORAGE_KEY = 'my-atlas-data-v02';
 const emptyData = () => ({ visitedCountries: [], places: [] });
 let data = loadData();
 let selectedCountry = null;
+let selectedAdminLevel = 1;
 let countryLayer = null;
 let regionLayer = null;
 let regionRequestToken = 0;
@@ -49,8 +50,9 @@ function belongsToCountry(place, country) {
 }
 function regionHasRecords(feature, country) {
   const name = window.MyAtlasGeo ? window.MyAtlasGeo.getRegionName(feature) : '';
+  const level = feature.properties.__myAtlasLevel || 'ADM1';
   return data.places.some(p => p.type === 'region' && belongsToCountry(p, country) &&
-    norm(p.name) === norm(name));
+    (p.adminLevel || 'ADM1') === level && norm(p.name) === norm(name));
 }
 function styleRegion(feature) {
   const visited = selectedCountry && regionHasRecords(feature, selectedCountry);
@@ -59,6 +61,7 @@ function styleRegion(feature) {
 function openRegion(feature) {
   if (!selectedCountry) return;
   const name = window.MyAtlasGeo.getRegionName(feature);
+  const adminLevel = feature.properties.__myAtlasLevel || 'ADM1';
   $('placeForm').reset();
   $('placeType').value = 'region';
   $('placeDialogTitle').textContent = 'Добавить регион';
@@ -66,16 +69,18 @@ function openRegion(feature) {
   $('placeName').placeholder = 'Название региона';
   $('placeCountry').value = selectedCountry.name;
   $('placeCountryCode').value = selectedCountry.code;
+  $('placeAdminLevel').value = adminLevel;
   placeDialog.showModal();
 }
-async function showCountryRegions(country) {
+async function showCountryRegions(country, level = selectedAdminLevel) {
   const token = ++regionRequestToken;
+  selectedAdminLevel = level;
   selectedCountryGeo = null;
   if (regionLayer) { map.removeLayer(regionLayer); regionLayer = null; }
   const hint = document.querySelector('.map-hint');
   hint.textContent = 'Загружаем административные регионы…';
   try {
-    const geo = await window.MyAtlasGeo.loadADM1(country.code);
+    const geo = await window.MyAtlasGeo.loadAdminLevel(country.code, 'ADM' + level);
     if (token !== regionRequestToken || !selectedCountry || selectedCountry.code !== country.code) return;
     selectedCountryGeo = geo;
     regionLayer = L.geoJSON(geo, {
@@ -86,7 +91,7 @@ async function showCountryRegions(country) {
         click: () => openRegion(feature)
       })
     }).addTo(map);
-    hint.textContent = 'Регионы загружены. Нажмите на регион, чтобы добавить посещение; данные загружаются по запросу и сохраняются в браузере.';
+    hint.textContent = 'Загружены административные единицы уровня ' + level + '. Нажмите на объект, чтобы добавить посещение.';
   } catch (error) {
     if (token === regionRequestToken) {
       selectedCountryGeo = null;
@@ -115,7 +120,7 @@ async function searchCities(query) {
     if (selectedCountry !== country) return;
     let countryGeo = selectedCountryGeo;
     if (!countryGeo) {
-      try { countryGeo = await window.MyAtlasGeo.loadADM1(country.code); } catch (_) { countryGeo = null; }
+      try { countryGeo = await window.MyAtlasGeo.loadAdminLevel(country.code, 'ADM' + selectedAdminLevel); } catch (_) { countryGeo = null; }
       if (selectedCountry !== country) return;
       selectedCountryGeo = countryGeo;
     }
@@ -160,6 +165,7 @@ function chooseCityResult(index) {
   $('placeCountry').value = selectedCountry.name;
   $('placeCountryCode').value = selectedCountry.code;
   $('placeRegion').value = item.region || item.state;
+  $('placeAdminLevel').value = 'ADM' + selectedAdminLevel;
   $('placeCity').value = '';
   $('placeLatitude').value = item.latitude;
   $('placeLongitude').value = item.longitude;
@@ -185,7 +191,7 @@ function uniqueBy(items, keyFn) {
 }
 function getCityEntries() {
   const entries = data.places.filter(p => p.type === 'city' && p.name);
-  return uniqueBy(entries, p => `${norm(p.country)}|${norm(p.name)}`);
+  return uniqueBy(entries, p => `${norm(p.country)}|${p.adminLevel || 'ADM1'}|${norm(p.name)}`);
 }
 function getRegionEntries() {
   const entries = data.places.filter(p => p.type === 'region' && p.name);
@@ -268,6 +274,8 @@ function renderCountryDialog() {
 }
 function openCountry(feature) {
   selectedCountry = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
+  selectedAdminLevel = 1;
+  document.querySelectorAll('[data-admin-level]').forEach(button => button.classList.toggle('active', Number(button.dataset.adminLevel) === 1));
   $('citySearchInput').value = '';
   $('citySearchResults').textContent = '';
   currentCityResults = [];
@@ -278,6 +286,7 @@ function openCountry(feature) {
 function openPlaceDialog(type = 'place', fromCountry = false) {
   $('placeForm').reset();
   $('placeType').value = type;
+  $('placeAdminLevel').value = 'ADM' + (type === 'region' ? selectedAdminLevel : 1);
   $('placeDialogTitle').textContent = type === 'city' ? 'Добавить город' : type === 'region' ? 'Добавить регион' : 'Добавить место';
   $('placeName').placeholder = type === 'city' ? 'Например, Стамбул' : type === 'region' ? 'Например, Анталья' : 'Например, Старый город';
   if (fromCountry && selectedCountry) {
@@ -300,6 +309,7 @@ function savePlace(e) {
     city: $('placeCity').value.trim(),
     date: $('placeDate').value,
     type: $('placeType').value,
+    adminLevel: $('placeAdminLevel').value || 'ADM1',
     latitude: $('placeLatitude').value === '' ? null : Number($('placeLatitude').value),
     longitude: $('placeLongitude').value === '' ? null : Number($('placeLongitude').value),
     note: $('placeNote').value.trim()
@@ -344,9 +354,19 @@ countryDialog.addEventListener('close', () => {
   if (citySearchTimer) clearTimeout(citySearchTimer);
   selectedCountryGeo = null;
   selectedCountry = null;
+  selectedAdminLevel = 1;
   currentCityResults = [];
   const hint = document.querySelector('.map-hint');
   if (hint) hint.textContent = 'Выберите страну, чтобы посмотреть её административные регионы и записи о посещениях.';
+});
+document.querySelectorAll('[data-admin-level]').forEach(button => {
+  button.addEventListener('click', () => {
+    selectedAdminLevel = Number(button.dataset.adminLevel);
+    document.querySelectorAll('[data-admin-level]').forEach(item =>
+      item.classList.toggle('active', item === button)
+    );
+    if (selectedCountry) showCountryRegions(selectedCountry, selectedAdminLevel);
+  });
 });
 $('citySearchInput').addEventListener('input', event => {
   const query = event.target.value.trim();
