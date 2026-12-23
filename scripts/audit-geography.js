@@ -47,14 +47,16 @@ async function mapLimit(items, limit, worker) {
 
 function inspectGeometry(geo) {
   const stats = { featureCount:0, polygonCount:0, multipolygonCount:0, otherGeometryCount:0,
-    missingGeometry:0, missingNames:0, coordinatePairs:0, invalidCoordinatePairs:0 };
+    missingGeometry:0, missingNames:0, coordinatePairs:0, invalidCoordinatePairs:0,
+    unclosedRings:0, invalidCoordinateSamples:[] };
   const walk = value => {
     if (!Array.isArray(value)) return;
     if (typeof value[0] === 'number' && typeof value[1] === 'number') {
       stats.coordinatePairs++;
       if (!Number.isFinite(value[0]) || !Number.isFinite(value[1]) ||
-          value[0] < -180 || value[0] > 180 || value[1] < -90 || value[1] > 90) {
+          value[0] < -180.000001 || value[0] > 180.000001 || value[1] < -90.000001 || value[1] > 90.000001) {
         stats.invalidCoordinatePairs++;
+        if (stats.invalidCoordinateSamples.length < 8) stats.invalidCoordinateSamples.push(value.slice(0, 2));
       }
       return;
     }
@@ -78,6 +80,14 @@ function inspectGeometry(geo) {
       stats.missingNames++;
     }
     walk(geometry.coordinates);
+    const checkRing = ring => {
+      if (!Array.isArray(ring) || ring.length < 4) { stats.unclosedRings++; return; }
+      const first = ring[0], last = ring[ring.length - 1];
+      if (!Array.isArray(first) || !Array.isArray(last) ||
+          Math.abs(first[0] - last[0]) > 1e-8 || Math.abs(first[1] - last[1]) > 1e-8) stats.unclosedRings++;
+    };
+    if (geometry.type === 'Polygon') geometry.coordinates.forEach(checkRing);
+    if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => polygon.forEach(checkRing));
   }
   return { validFeatureCollection:true, ...stats };
 }
@@ -164,7 +174,7 @@ async function main() {
   const outDir = path.resolve(outDirArg);
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(path.join(outDir, 'geography-coverage.json'), JSON.stringify(report, null, 2));
-  const csvRows = ['country,iso3,adm1,adm2,adm3,adm1_source,adm1_year,adm1_features,adm1_bad_coordinate_pairs,adm1_missing_names'];
+  const csvRows = ['country,iso3,adm1,adm2,adm3,adm1_source,adm1_year,adm1_features,adm1_bad_coordinate_pairs,adm1_missing_names,adm1_unclosed_rings'];
   for (const item of results) {
     const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
     csvRows.push([
@@ -173,7 +183,8 @@ async function main() {
       quote(item.levels.ADM1.source), quote(item.levels.ADM1.year),
       item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.featureCount || 0 : '',
       item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.invalidCoordinatePairs || 0 : '',
-      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.missingNames || 0 : ''
+      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.missingNames || 0 : '',
+      item.levels.ADM1.geometryCheck ? item.levels.ADM1.geometryCheck.unclosedRings || 0 : ''
     ].join(','));
   }
   await fs.writeFile(path.join(outDir, 'geography-coverage.csv'), csvRows.join('\n') + '\n');
