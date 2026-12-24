@@ -112,7 +112,7 @@ async function searchCities(query) {
   if (citySearchController) citySearchController.abort();
   const controller = new AbortController();
   citySearchController = controller;
-  const params = new URLSearchParams({ q:query, limit:'8', lang:'ru', countrycode:country.iso2.toUpperCase() });
+  const params = new URLSearchParams({ q:query, limit:'8', countrycode:country.iso2.toUpperCase() });
   params.append('layer', 'city');
   params.append('layer', 'locality');
   resultsNode.textContent = 'Ищем города…';
@@ -313,8 +313,11 @@ function attachGeoAutocomplete(inputId, kind) {
     clearTimeout(timer);
     if (controller) controller.abort();
     const query = input.value.trim();
+    if (inputId === 'placeName' || inputId === 'placeCity') {
+      $('placeLatitude').value = ''; $('placeLongitude').value = '';
+    }
     results.innerHTML = '';
-    if (query.length < 2 || (inputId === 'placeName' && $('placeType').value !== 'city')) return;
+    if (query.length < 2 || (inputId === 'placeName' && $('placeType').value === 'region')) return;
     timer = setTimeout(async () => {
       controller = new AbortController();
       const params = new URLSearchParams({ q:query, limit:'6', lang:'ru' });
@@ -356,7 +359,7 @@ function attachGeoAutocomplete(inputId, kind) {
       $('placeRegion').value = item.name;
       if (item.country) $('placeCountry').value = item.country;
     } else {
-      if (inputId === 'placeName') $('placeName').value = item.name;
+      if (inputId === 'placeName') { $('placeName').value = item.name; $('placeType').value = 'city'; }
       else $('placeCity').value = item.name;
       if (item.country) $('placeCountry').value = item.country;
       if (item.state) $('placeRegion').value = item.state;
@@ -397,6 +400,7 @@ function savePlace(e) {
   const saved = data.places[data.places.length - 1];
   saveData();
   placeDialog.close();
+  if (saved.type === 'city' && (saved.latitude === null || saved.longitude === null)) geocodeSavedCities();
   if (saved.latitude !== null && saved.longitude !== null) map.setView([saved.latitude, saved.longitude], Math.max(map.getZoom(), 7));
   if (selectedCountry && countryDialog.open) renderCountryDialog();
 }
@@ -489,8 +493,7 @@ async function geocodeSavedCities() {
       if (!response.ok) continue;
       const geo = await response.json();
       const candidates = (geo.features || []).filter(f => f.geometry && f.geometry.type === 'Point' && f.properties);
-      const match = candidates.find(f => !place.country || !f.properties.country ||
-        norm(f.properties.country) === norm(place.country)) || candidates[0];
+      const match = candidates.find(f => norm(f.properties.name) === norm(place.name) && (!place.country || !f.properties.country || norm(f.properties.country) === norm(place.country)));
       if (!match) continue;
       const [longitude, latitude] = match.geometry.coordinates;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
