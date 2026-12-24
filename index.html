@@ -62,7 +62,7 @@
 
   <dialog id="placeDialog" class="dialog">
     <form method="dialog" id="placeForm">
-      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" type="button" data-close-place aria-label="Закрыть">×</button></div>
       <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" autocomplete="off" /><div class="geo-suggestions" id="placeNameSuggestions"></div></label>
       <label>Страна<input id="placeCountry" maxlength="100" placeholder="Начните вводить страну…" autocomplete="off" /><div class="geo-suggestions" id="placeCountrySuggestions"></div></label>
       <input id="placeCountryCode" type="hidden" />
@@ -72,7 +72,7 @@
       <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Начните вводить регион…" autocomplete="off" /><div class="geo-suggestions" id="placeRegionSuggestions"></div></label><label>Город<input id="placeCity" maxlength="100" placeholder="Начните вводить город…" autocomplete="off" /><div class="geo-suggestions" id="placeCitySuggestions"></div></label></div>
       <div class="form-row"><label>Дата посещения<input id="placeDate" type="date" /></label><label>Тип<select id="placeType"><option value="place">Место</option><option value="city">Город</option><option value="region">Регион</option></select></label></div>
       <label>Заметка<textarea id="placeNote" rows="3" maxlength="1000" placeholder="Что запомнилось?"></textarea></label>
-      <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button class="primary-btn" id="savePlaceBtn" value="default">Сохранить</button></div>
+      <div class="dialog-actions"><button class="secondary-btn" type="button" data-close-place>Отмена</button><button class="primary-btn" id="savePlaceBtn" type="submit">Сохранить</button></div>
     </form>
   </dialog>
 
