@@ -320,7 +320,7 @@ function attachGeoAutocomplete(inputId, kind) {
     if (query.length < 2 || (inputId === 'placeName' && $('placeType').value === 'region')) return;
     timer = setTimeout(async () => {
       controller = new AbortController();
-      const params = new URLSearchParams({ q:query, limit:'6', lang:'ru' });
+      const params = new URLSearchParams({ q:query, limit:'6' });
       if (kind === 'city') {
         if (selectedCountry && selectedCountry.iso2) params.set('countrycode', selectedCountry.iso2.toLowerCase());
         params.append('layer', 'city');
@@ -486,7 +486,7 @@ async function geocodeSavedCities() {
   for (const place of pending) {
     const query = [place.name, place.country].filter(Boolean).join(', ');
     try {
-      const params = new URLSearchParams({ q:query, limit:'5', lang:'ru' });
+      const params = new URLSearchParams({ q:query, limit:'5' });
       params.append('layer', 'city');
       params.append('layer', 'locality');
       const response = await fetch('https://photon.komoot.io/api/?' + params.toString());
