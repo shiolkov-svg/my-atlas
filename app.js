@@ -265,6 +265,8 @@ function render() {
 }
 function renderCountryDialog() {
   if (!selectedCountry) return;
+  const visited = data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === selectedCountry.code);
+  $('toggleCountryVisited').textContent = visited ? 'Снять отметку страны' : 'Отметить страну посещённой';
   const records = data.places.filter(p => belongsToCountry(p, selectedCountry));
   $('countryStatus').textContent = records.length
     ? `В атласе ${records.length} ${records.length === 1 ? 'запись' : 'записей'} о посещённых местах.`
@@ -453,6 +455,15 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countr
 $('addPlaceBtn').addEventListener('click', () => openPlaceDialog('place', false));
 $('placeForm').addEventListener('submit', savePlace);
 document.querySelectorAll('[data-close-place]').forEach(button => button.addEventListener('click', () => placeDialog.close('cancel')));
+$('toggleCountryVisited').addEventListener('click', () => {
+  if (!selectedCountry) return;
+  const code = selectedCountry.code;
+  const matches = c => (typeof c === 'string' ? c : c.code) === code;
+  if (data.visitedCountries.some(matches)) data.visitedCountries = data.visitedCountries.filter(c => !matches(c));
+  else data.visitedCountries.push(code);
+  saveData();
+  renderCountryDialog();
+});
 $('closeCountryDialog').addEventListener('click', () => countryDialog.close());
 countryDialog.addEventListener('close', () => {
   regionRequestToken++;
