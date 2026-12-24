@@ -11,6 +11,7 @@ let citySearchTimer = null;
 let citySearchController = null;
 let currentCityResults = [];
 let visitedMarkersLayer = null;
+let editingPlaceId = null;
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -177,7 +178,7 @@ function chooseCityResult(index) {
 
 function countryHasRecords(feature) {
   const country = { name: countryName(feature), code: countryCode(feature) };
-  return data.places.some(p => belongsToCountry(p, country));
+  return data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === country.code);
 }
 function styleCountry(feature) {
   const hasRecords = countryHasRecords(feature);
@@ -250,10 +251,13 @@ function render() {
         <div class="place-meta">${[p.city, p.region, p.country, p.date].filter(Boolean).map(esc).join(' · ') || 'Без дополнительных данных'}${p.note ? `<br>${esc(p.note)}` : ''}</div>
       </div>
       <span class="place-tag">${typeNames[p.type] || 'Место'}</span>
+      <button class="secondary-btn" data-edit="${esc(p.id)}" aria-label="Редактировать запись">Изменить</button>
       <button class="delete-place" data-delete="${esc(p.id)}" aria-label="Удалить запись">×</button>
     </div>`
   ).join('');
+  list.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => editPlace(btn.dataset.edit)));
   list.querySelectorAll('[data-delete]').forEach(btn => btn.addEventListener('click', () => {
+    if (!confirm('Удалить эту запись из атласа?')) return;
     data.places = data.places.filter(p => p.id !== btn.dataset.delete);
     saveData();
     if (selectedCountry) renderCountryDialog();
@@ -289,6 +293,7 @@ function openCountry(feature) {
   showCountryRegions(selectedCountry, 1);
 }
 function openPlaceDialog(type = 'place', fromCountry = false) {
+  editingPlaceId = null;
   $('placeForm').reset();
   $('placeType').value = type;
   $('placeAdminLevel').value = 'ADM' + (type === 'region' ? selectedAdminLevel : 1);
@@ -378,13 +383,24 @@ attachGeoAutocomplete('placeCountry', 'country');
 attachGeoAutocomplete('placeRegion', 'region');
 attachGeoAutocomplete('placeCity', 'city');
 
+function editPlace(id) {
+  const p = data.places.find(item => item.id === id);
+  if (!p) return;
+  openPlaceDialog(p.type || 'place', false);
+  editingPlaceId = p.id;
+  $('placeDialogTitle').textContent = 'Редактировать запись';
+  for (const [field, value] of Object.entries({placeName:p.name, placeCountry:p.country, placeCountryCode:p.countryCode, placeRegion:p.region, placeCity:p.city, placeDate:p.date, placeType:p.type, placeNote:p.note, placeLatitude:p.latitude, placeLongitude:p.longitude, placeAdminLevel:p.adminLevel})) {
+    $(field).value = value ?? '';
+  }
+}
+
 function savePlace(e) {
   if (e.submitter && e.submitter.id !== 'savePlaceBtn') return;
   e.preventDefault();
   const name = $('placeName').value.trim();
   if (!name) return;
-  data.places.push({
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+  const record = {
+    id: editingPlaceId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
     name,
     country: $('placeCountry').value.trim(),
     countryCode: $('placeCountryCode').value.trim(),
@@ -396,8 +412,12 @@ function savePlace(e) {
     latitude: $('placeLatitude').value === '' ? null : Number($('placeLatitude').value),
     longitude: $('placeLongitude').value === '' ? null : Number($('placeLongitude').value),
     note: $('placeNote').value.trim()
-  });
-  const saved = data.places[data.places.length - 1];
+  };
+  const index = data.places.findIndex(p => p.id === editingPlaceId);
+  if (index >= 0) data.places[index] = record;
+  else data.places.push(record);
+  editingPlaceId = null;
+  const saved = record;
   saveData();
   placeDialog.close();
   if (saved.type === 'city' && (saved.latitude === null || saved.longitude === null)) geocodeSavedCities();
