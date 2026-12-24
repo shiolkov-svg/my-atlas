@@ -432,6 +432,7 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countr
 
 $('addPlaceBtn').addEventListener('click', () => openPlaceDialog('place', false));
 $('placeForm').addEventListener('submit', savePlace);
+document.querySelectorAll('[data-close-place]').forEach(button => button.addEventListener('click', () => placeDialog.close('cancel')));
 $('closeCountryDialog').addEventListener('click', () => countryDialog.close());
 countryDialog.addEventListener('close', () => {
   regionRequestToken++;
