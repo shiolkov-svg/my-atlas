@@ -46,7 +46,7 @@ function norm(s) {
   return String(s || '').trim().toLocaleLowerCase('ru').replace(/\s+/g, ' ');
 }
 function belongsToCountry(place, country) {
-  if (place.countryCode && place.countryCode === country.code) return true;
+  if (place.countryCode && (place.countryCode === country.code || (country.iso2 && place.countryCode.toUpperCase() === country.iso2))) return true;
   return norm(place.country) === norm(country.name);
 }
 function regionHasRecords(feature, country) {
@@ -177,7 +177,7 @@ function chooseCityResult(index) {
 }
 
 function countryHasRecords(feature) {
-  const country = { name: countryName(feature), code: countryCode(feature) };
+  const country = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
   return data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === country.code);
 }
 function styleCountry(feature) {
@@ -297,6 +297,7 @@ function openCountry(feature) {
 function openPlaceDialog(type = 'place', fromCountry = false) {
   editingPlaceId = null;
   $('placeForm').reset();
+  document.querySelectorAll('.geo-suggestions').forEach(node => node.replaceChildren());
   $('placeType').value = type;
   $('placeAdminLevel').value = 'ADM' + (type === 'region' ? selectedAdminLevel : 1);
   $('placeDialogTitle').textContent = type === 'city' ? 'Добавить город' : type === 'region' ? 'Добавить регион' : 'Добавить место';
@@ -320,6 +321,7 @@ function attachGeoAutocomplete(inputId, kind) {
     clearTimeout(timer);
     if (controller) controller.abort();
     const query = input.value.trim();
+    if (inputId === 'placeCountry') $('placeCountryCode').value = '';
     if (inputId === 'placeName' || inputId === 'placeCity') {
       $('placeLatitude').value = ''; $('placeLongitude').value = '';
     }
@@ -361,14 +363,16 @@ function attachGeoAutocomplete(inputId, kind) {
     if (!item) return;
     if (kind === 'country') {
       $('placeCountry').value = item.name;
-      $('placeCountryCode').value = '';
+      $('placeCountryCode').value = item.countrycode || '';
     } else if (kind === 'region') {
       $('placeRegion').value = item.name;
       if (item.country) $('placeCountry').value = item.country;
+      if (item.countrycode) $('placeCountryCode').value = item.countrycode;
     } else {
       if (inputId === 'placeName') { $('placeName').value = item.name; $('placeType').value = 'city'; }
       else $('placeCity').value = item.name;
       if (item.country) $('placeCountry').value = item.country;
+      if (item.countrycode) $('placeCountryCode').value = item.countrycode;
       if (item.state) $('placeRegion').value = item.state;
       $('placeLatitude').value = item.coordinates[1];
       $('placeLongitude').value = item.coordinates[0];
