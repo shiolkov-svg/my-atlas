@@ -266,6 +266,29 @@ function renderVisitedMarkers() {
   )).addTo(map);
 }
 
+const passportTitles = ['Новичок','Исследователь','Путешественник','Опытный','Странник','Покоритель','Эксперт','Легенда'];
+const passportThresholds = {
+  countries:[1,5,10,20,35,50,100,150],
+  cities:[2,10,25,50,100,200,500,1000],
+  regions:[1,10,25,50,100,150,300,500]
+};
+function passportProgress(count, thresholds) {
+  let level = -1;
+  thresholds.forEach((threshold, i) => { if (count >= threshold) level = i; });
+  const next = thresholds[level + 1];
+  const base = level < 0 ? 0 : thresholds[level];
+  return {level, next, percent: next === undefined ? 100 : Math.round(100 * (count - base) / (next - base))};
+}
+function renderPassport(counts) {
+  const target = $('passportLevels');
+  if (!target) return;
+  target.innerHTML = [['Страны','countries'],['Города','cities'],['Регионы','regions']].map(([label,key]) => {
+    const count = counts[key], p = passportProgress(count, passportThresholds[key]);
+    const title = p.level < 0 ? 'Без уровня' : passportTitles[p.level];
+    const hint = p.next === undefined ? 'Максимальный уровень' : 'До следующего уровня: ' + (p.next - count);
+    return `<div class="passport-item"><div class="passport-head"><strong>${label}</strong><span>${count}${p.next === undefined ? '' : ' / ' + p.next}</span></div><div class="passport-title">${title} · ${p.level < 0 ? 'Старт' : 'Уровень ' + (p.level + 1)}</div><div class="passport-track" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.percent}"><div style="width:${p.percent}%"></div></div><small>${hint}</small></div>`;
+  }).join('');
+}
 function render() {
   const countries = new Set(data.places.filter(p => p.country).map(p => norm(p.country)));
   const cities = getCityEntries();
@@ -273,6 +296,7 @@ function render() {
   $('countryCount').textContent = countries.size;
   $('cityCount').textContent = cities.length;
   $('regionCount').textContent = regions.length;
+  renderPassport({countries:countries.size, cities:cities.length, regions:regions.length});
   $('placeCount').textContent = data.places.filter(p => p.type === 'place').length;
   renderVisitedMarkers();
 
