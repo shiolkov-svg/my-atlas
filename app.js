@@ -12,6 +12,7 @@ let citySearchController = null;
 let currentCityResults = [];
 let visitedMarkersLayer = null;
 let editingPlaceId = null;
+let countryFeatures = [];
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -52,8 +53,15 @@ function belongsToCountry(place, country) {
 function regionHasRecords(feature, country) {
   const name = window.MyAtlasGeo ? window.MyAtlasGeo.getRegionName(feature) : '';
   const level = feature.properties.__myAtlasLevel || 'ADM1';
-  return data.places.some(p => p.type === 'region' && belongsToCountry(p, country) &&
-    (p.adminLevel || 'ADM1') === level && norm(p.name) === norm(name));
+  return data.places.some(p => {
+    if (!belongsToCountry(p, country)) return false;
+    if (p.type === 'region') return (p.adminLevel || 'ADM1') === level && norm(p.name) === norm(name);
+    if (p.type !== 'city' && p.type !== 'place') return false;
+    if (p.latitude !== null && p.latitude !== undefined && p.longitude !== null && p.longitude !== undefined) {
+      return window.MyAtlasGeo.featureContainsPoint(feature, p.longitude, p.latitude);
+    }
+    return level === 'ADM1' && p.region && norm(p.region) === norm(name);
+  });
 }
 function styleRegion(feature) {
   const visited = selectedCountry && regionHasRecords(feature, selectedCountry);
@@ -161,6 +169,7 @@ async function searchCities(query) {
 function chooseCityResult(index) {
   const item = currentCityResults[index];
   if (!item || !selectedCountry) return;
+  editingPlaceId = null;
   $('placeForm').reset();
   $('placeType').value = 'city';
   $('placeDialogTitle').textContent = 'Добавить город';
@@ -178,11 +187,11 @@ function chooseCityResult(index) {
 
 function countryHasRecords(feature) {
   const country = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
-  return data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === country.code);
+  return data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === country.code) || data.places.some(p => belongsToCountry(p, country));
 }
 function styleCountry(feature) {
   const hasRecords = countryHasRecords(feature);
-  return { color:'#c8d2cc', weight:.65, fillColor:hasRecords ? '#668a78' : '#e8eeea', fillOpacity:1 };
+  return { color:'#c8d2cc', weight:.65, fillColor:hasRecords ? '#b5d0bf' : '#e8eeea', fillOpacity:1 };
 }
 function uniqueBy(items, keyFn) {
   const seen = new Set();
@@ -405,11 +414,12 @@ function savePlace(e) {
   e.preventDefault();
   const name = $('placeName').value.trim();
   if (!name) return;
+  const matchedCountry = countryFeatures.map(f => ({name:countryName(f), code:countryCode(f), iso2:window.MyAtlasGeo.getCountryISO2(f.properties || {})})).find(c => norm(c.name) === norm($('placeCountry').value) || (selectedCountry && norm($('placeCountry').value) === norm(selectedCountry.name) && c.code === selectedCountry.code));
   const record = {
     id: editingPlaceId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
     name,
     country: $('placeCountry').value.trim(),
-    countryCode: $('placeCountryCode').value.trim(),
+    countryCode: matchedCountry ? matchedCountry.code : $('placeCountryCode').value.trim(),
     region: $('placeRegion').value.trim(),
     city: $('placeCity').value.trim(),
     date: $('placeDate').value,
@@ -441,6 +451,7 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.p
 fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countries.geojson')
   .then(r => { if (!r.ok) throw new Error('Не удалось загрузить границы стран'); return r.json(); })
   .then(geo => {
+    countryFeatures = geo.features || [];
     countryLayer = L.geoJSON(geo, {
       style: styleCountry,
       onEachFeature: (feature, layer) => {
@@ -543,7 +554,7 @@ async function geocodeSavedCities() {
   }
   if (changed) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    render();
+    saveData();
   }
 }
 
@@ -589,6 +600,7 @@ $('locateBtn').addEventListener('click', () => {
     setTimeout(() => {
       const b = document.getElementById('confirmGps');
       if (b) b.addEventListener('click', () => {
+        editingPlaceId = null;
         $('placeForm').reset();
         $('placeName').value = 'Моё местоположение';
         $('placeType').value = 'place';
