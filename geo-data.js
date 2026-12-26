@@ -157,5 +157,5 @@
     return feature && feature.properties ? feature.properties.__myAtlasName || 'Регион' : 'Регион';
   }
 
-  window.MyAtlasGeo = Object.freeze({ loadADM1, loadAdminLevel, findRegion, findRegionsAt, getRegionName, getCountryISO3, getCountryISO2, norm });
+  window.MyAtlasGeo = Object.freeze({ loadADM1, loadAdminLevel, findRegion, findRegionsAt, featureContainsPoint, getRegionName, getCountryISO3, getCountryISO2, norm });
 })();
