@@ -13,6 +13,8 @@ let currentCityResults = [];
 let visitedMarkersLayer = null;
 let editingPlaceId = null;
 let countryFeatures = [];
+const visitedRegionLayers = new Map();
+let regionRefreshVersion = 0;
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -29,6 +31,7 @@ function loadData() {
 function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render();
+  refreshVisitedRegions();
   if (countryLayer) countryLayer.setStyle(styleCountry);
   if (regionLayer) regionLayer.setStyle(styleRegion);
 }
@@ -63,6 +66,39 @@ function regionHasRecords(feature, country) {
     return level === 'ADM1' && p.region && norm(p.region) === norm(name);
   });
 }
+
+// Persistent ADM1 overlays for every country with recorded cities/places.
+// The country dialog's temporary layer is independent of these overlays.
+async function refreshVisitedRegions() {
+  const version = ++regionRefreshVersion;
+  const needed = new Map();
+  for (const feature of countryFeatures) {
+    const country = { name:countryName(feature), code:countryCode(feature), iso2:window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
+    const records = data.places.filter(p => belongsToCountry(p, country) &&
+      (p.type === 'city' || p.type === 'place' || p.type === 'region'));
+    if (records.length) needed.set(country.code, country);
+  }
+  for (const [code, layer] of visitedRegionLayers) {
+    if (!needed.has(code)) { map.removeLayer(layer); visitedRegionLayers.delete(code); }
+  }
+  for (const [code, country] of needed) {
+    try {
+      const geo = await window.MyAtlasGeo.loadAdminLevel(code, 'ADM1');
+      if (version !== regionRefreshVersion) return;
+      const old = visitedRegionLayers.get(code);
+      if (old) { map.removeLayer(old); visitedRegionLayers.delete(code); }
+      const matches = geo.features.filter(feature => regionHasRecords(feature, country));
+      if (!matches.length) continue;
+      const layer = L.geoJSON({type:'FeatureCollection', features:matches}, {
+        interactive:false,
+        style:{color:'#547765', weight:1, fillColor:'#4f8068', fillOpacity:.78}
+      }).addTo(map);
+      visitedRegionLayers.set(code, layer);
+      if (visitedMarkersLayer) visitedMarkersLayer.eachLayer(marker => marker.bringToFront && marker.bringToFront());
+    } catch (_) { /* A missing ADM1 source must not hide country or city records. */ }
+  }
+}
+
 function styleRegion(feature) {
   const visited = selectedCountry && regionHasRecords(feature, selectedCountry);
   return { color:'#547765', weight:1, fillColor:visited ? '#4f8068' : '#dce9e1', fillOpacity:visited ? .88 : .48 };
@@ -462,6 +498,7 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countr
         });
       }
     }).addTo(map);
+    refreshVisitedRegions();
   })
   .catch(() => {
     document.querySelector('.map-hint').textContent = 'Не удалось загрузить границы стран. Проверьте подключение к интернету и обновите страницу.';
