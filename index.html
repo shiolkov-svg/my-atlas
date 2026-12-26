@@ -62,20 +62,37 @@
 
   <dialog id="placeDialog" class="dialog">
     <form method="dialog" id="placeForm">
-      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" value="cancel" aria-label="Закрыть">×</button></div>
-      <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" /></label>
-      <label>Страна<input id="placeCountry" maxlength="100" placeholder="Страна" /></label>
+      <div class="dialog-head"><div><p class="eyebrow">НОВАЯ ЗАПИСЬ</p><h2 id="placeDialogTitle">Добавить место</h2></div><button class="close-btn" type="button" data-close-place aria-label="Закрыть">×</button></div>
+      <label>Название<input id="placeName" required maxlength="100" placeholder="Например, Стамбул" autocomplete="off" /><div class="geo-suggestions" id="placeNameSuggestions"></div></label>
+      <label>Страна<input id="placeCountry" maxlength="100" placeholder="Начните вводить страну…" autocomplete="off" /><div class="geo-suggestions" id="placeCountrySuggestions"></div></label>
       <input id="placeCountryCode" type="hidden" />
-      <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Регион" /></label><label>Город<input id="placeCity" maxlength="100" placeholder="Город" /></label></div>
+      <input id="placeLatitude" type="hidden" />
+      <input id="placeLongitude" type="hidden" />
+      <input id="placeAdminLevel" type="hidden" value="ADM1" />
+      <div class="form-row"><label>Регион / область<input id="placeRegion" maxlength="100" placeholder="Начните вводить регион…" autocomplete="off" /><div class="geo-suggestions" id="placeRegionSuggestions"></div></label><label>Город<input id="placeCity" maxlength="100" placeholder="Начните вводить город…" autocomplete="off" /><div class="geo-suggestions" id="placeCitySuggestions"></div></label></div>
       <div class="form-row"><label>Дата посещения<input id="placeDate" type="date" /></label><label>Тип<select id="placeType"><option value="place">Место</option><option value="city">Город</option><option value="region">Регион</option></select></label></div>
       <label>Заметка<textarea id="placeNote" rows="3" maxlength="1000" placeholder="Что запомнилось?"></textarea></label>
-      <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button class="primary-btn" id="savePlaceBtn" value="default">Сохранить</button></div>
+      <div class="dialog-actions"><button class="secondary-btn" type="button" data-close-place>Отмена</button><button class="primary-btn" id="savePlaceBtn" type="submit">Сохранить</button></div>
     </form>
   </dialog>
 
   <dialog id="countryDialog" class="dialog country-dialog">
     <div class="dialog-head"><div><p class="eyebrow">ВАША ГЕОГРАФИЯ</p><h2 id="countryTitle">Страна</h2></div><button class="close-btn" id="closeCountryDialog" aria-label="Закрыть">×</button></div>
+    <button type="button" class="secondary-btn" id="toggleCountryVisited"></button>
     <p class="country-status" id="countryStatus">Пока нет записей в этой стране.</p>
+    <p class="geo-source-info" id="countryGeoInfo">Источник административных границ загружается по запросу.</p>
+    <div class="admin-level-switch" aria-label="Уровень административных границ">
+      <span>Границы</span>
+      <button type="button" data-admin-level="1" class="active">Уровень 1</button>
+      <button type="button" data-admin-level="2">Уровень 2</button>
+      <button type="button" data-admin-level="3">Уровень 3</button>
+    </div>
+    <section class="city-search">
+      <label for="citySearchInput">Найти посещённый город</label>
+      <input id="citySearchInput" type="search" autocomplete="off" placeholder="Введите название города…" />
+      <div id="citySearchResults" class="city-search-results" aria-live="polite"></div>
+      <p class="search-attribution">Поиск: Photon · OpenStreetMap</p>
+    </section>
     <div id="countryPlacesList" class="country-places-list"></div>
     <div class="country-actions">
       <button class="secondary-btn" id="addCountryRegionBtn">＋ Регион</button>
@@ -87,6 +104,7 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden />
   <footer>MY ATLAS <span>ЛИЧНАЯ КАРТА ВАШИХ ПУТЕШЕСТВИЙ</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="geo-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

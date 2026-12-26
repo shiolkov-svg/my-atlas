@@ -1,0 +1,28 @@
+name: Geography coverage audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit all mapped countries and territories
+        run: node scripts/audit-geography.js artifacts --geometry
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-atlas-geography-coverage
+          path: artifacts/geography-coverage.*
+          if-no-files-found: error
+          retention-days: 30
