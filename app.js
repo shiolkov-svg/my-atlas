@@ -61,7 +61,7 @@ function regionHasRecords(feature, country) {
     if (p.type === 'region') return (p.adminLevel || 'ADM1') === level && norm(p.name) === norm(name);
     if (p.type !== 'city' && p.type !== 'place') return false;
     if (p.latitude !== null && p.latitude !== undefined && p.longitude !== null && p.longitude !== undefined) {
-      return window.MyAtlasGeo.featureContainsPoint(feature, p.longitude, p.latitude);
+      if (window.MyAtlasGeo.featureContainsPoint(feature, p.longitude, p.latitude)) return true;
     }
     return level === 'ADM1' && p.region && norm(p.region) === norm(name);
   });
@@ -95,7 +95,7 @@ async function refreshVisitedRegions() {
       }).addTo(map);
       visitedRegionLayers.set(code, layer);
       if (visitedMarkersLayer) visitedMarkersLayer.eachLayer(marker => marker.bringToFront && marker.bringToFront());
-    } catch (_) { /* A missing ADM1 source must not hide country or city records. */ }
+    } catch (error) { console.warn('ADM1 unavailable:', code, error); document.querySelector('.map-hint').textContent = 'Не удалось загрузить границы регионов ' + country.name + ': ' + error.message; }
   }
 }
 
@@ -472,7 +472,7 @@ function savePlace(e) {
   const saved = record;
   saveData();
   placeDialog.close();
-  if (saved.type === 'city' && (saved.latitude === null || saved.longitude === null)) geocodeSavedCities();
+  if ((saved.type === 'city' || saved.type === 'place') && (saved.latitude === null || saved.longitude === null)) geocodeSavedCities();
   if (saved.latitude !== null && saved.longitude !== null) map.setView([saved.latitude, saved.longitude], Math.max(map.getZoom(), 7));
   if (selectedCountry && countryDialog.open) renderCountryDialog();
 }
@@ -499,6 +499,7 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countr
       }
     }).addTo(map);
     refreshVisitedRegions();
+    geocodeSavedCities();
   })
   .catch(() => {
     document.querySelector('.map-hint').textContent = 'Не удалось загрузить границы стран. Проверьте подключение к интернету и обновите страницу.';
@@ -562,36 +563,47 @@ $('addCountryRegionBtn').addEventListener('click', () => openPlaceDialog('region
 $('addCountryPlaceBtn').addEventListener('click', () => openPlaceDialog('place', true));
 
 
+let geocodingInProgress = false;
 async function geocodeSavedCities() {
-  const pending = data.places.filter(p => p.type === 'city' && p.name &&
+  if (geocodingInProgress) return;
+  const pending = data.places.filter(p => (p.type === 'city' || p.type === 'place') && p.name &&
     (p.latitude === null || p.latitude === undefined || p.longitude === null || p.longitude === undefined));
   if (!pending.length) return;
+  geocodingInProgress = true;
   let changed = false;
-  for (const place of pending) {
-    const query = [place.name, place.country].filter(Boolean).join(', ');
-    try {
-      const params = new URLSearchParams({ q:query, limit:'5' });
-      params.append('layer', 'city');
-      params.append('layer', 'locality');
-      const response = await fetch('https://photon.komoot.io/api/?' + params.toString());
-      if (!response.ok) continue;
-      const geo = await response.json();
-      const candidates = (geo.features || []).filter(f => f.geometry && f.geometry.type === 'Point' && f.properties);
-      const match = candidates.find(f => norm(f.properties.name) === norm(place.name) && (!place.country || !f.properties.country || norm(f.properties.country) === norm(place.country)));
-      if (!match) continue;
-      const [longitude, latitude] = match.geometry.coordinates;
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
-      place.latitude = latitude;
-      place.longitude = longitude;
-      if (!place.country && match.properties.country) place.country = match.properties.country;
-      if (!place.region) place.region = match.properties.state || match.properties.county || '';
-      changed = true;
-    } catch (_) { /* Existing records remain intact if geocoding is unavailable. */ }
-    await new Promise(resolve => setTimeout(resolve, 350));
-  }
-  if (changed) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    saveData();
+  try {
+    for (const place of pending) {
+      try {
+        const countryFeature = countryFeatures.find(f => {
+          const c = {name:countryName(f), code:countryCode(f), iso2:window.MyAtlasGeo.getCountryISO2(f.properties || {})};
+          return belongsToCountry(place, c);
+        });
+        const iso2 = countryFeature && window.MyAtlasGeo.getCountryISO2(countryFeature.properties || {});
+        const params = new URLSearchParams({q:place.name, limit:'8'});
+        if (iso2) params.set('countrycode', iso2.toLowerCase());
+        if (place.type === 'city') { params.append('layer','city'); params.append('layer','locality'); }
+        const response = await fetch('https://photon.komoot.io/api/?' + params.toString());
+        if (!response.ok) continue;
+        const geo = await response.json();
+        const candidates = (geo.features || []).filter(f => f.geometry && f.geometry.type === 'Point' && f.properties &&
+          (!iso2 || String(f.properties.countrycode || '').toUpperCase() === iso2));
+        // Prefer an exact name. Photon may return a local-language name for a Russian query.
+        const exact = candidates.find(f => norm(f.properties.name) === norm(place.name));
+        const match = exact || (iso2 && candidates.length ? candidates[0] : null);
+        if (!match) continue;
+        const [longitude, latitude] = match.geometry.coordinates;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+        place.latitude = latitude; place.longitude = longitude;
+        if (!place.country && match.properties.country) place.country = match.properties.country;
+        if (!place.countryCode && match.properties.countrycode) place.countryCode = match.properties.countrycode;
+        if (!place.region) place.region = match.properties.state || match.properties.county || '';
+        changed = true;
+      } catch (error) { console.warn('Geocoding failed:', place.name, error); }
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+  } finally {
+    geocodingInProgress = false;
+    if (changed) saveData();
   }
 }
 
