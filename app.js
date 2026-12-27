@@ -16,6 +16,7 @@ let countryFeatures = [];
 const visitedRegionLayers = new Map();
 let regionRefreshVersion = 0;
 let resolvedVisitedRegions = new Set();
+let resolvedRegionNames = new Set();
 
 const countryDialog = document.getElementById('countryDialog');
 const placeDialog = document.getElementById('placeDialog');
@@ -73,6 +74,7 @@ function regionHasRecords(feature, country) {
 async function refreshVisitedRegions() {
   const version = ++regionRefreshVersion;
   resolvedVisitedRegions = new Set();
+  resolvedRegionNames = new Set();
   renderPassportCounts();
   const needed = new Map();
   for (const feature of countryFeatures) {
@@ -94,6 +96,7 @@ async function refreshVisitedRegions() {
       for (const feature of matches) {
         const props = feature.properties || {};
         resolvedVisitedRegions.add(code + '|' + (props.__myAtlasCode || window.MyAtlasGeo.getRegionName(feature)));
+        resolvedRegionNames.add(code + '|' + (props.__myAtlasLevel || 'ADM1') + '|' + norm(window.MyAtlasGeo.getRegionName(feature)));
       }
       renderPassportCounts();
       if (!matches.length) continue;
@@ -288,24 +291,23 @@ function passportProgress(count, thresholds) {
   return {level, next, percent: next === undefined ? 100 : Math.round(100 * (count - base) / (next - base))};
 }
 function renderPassportCounts() {
-  const countries = new Set(data.places.filter(p => p.countryCode || p.country)
-    .map(p => norm(p.countryCode || p.country)));
-  for (const c of data.visitedCountries) {
-    const code = typeof c === 'string' ? c : c && c.code;
-    if (code) countries.add(norm(code));
-  }
-  const regions = new Set(resolvedVisitedRegions);
-  // Explicit region records remain visible even if boundary data is unavailable.
-  for (const p of getRegionEntries()) {
-    if (!p.countryCode && !p.country) continue;
-    const country = countryFeatures.find(f => belongsToCountry(p, {
+  const canonicalCountry = p => {
+    const feature = countryFeatures.find(f => belongsToCountry(p, {
       name:countryName(f), code:countryCode(f), iso2:window.MyAtlasGeo.getCountryISO2(f.properties || {})
     }));
-    if (country && (p.adminLevel || 'ADM1') === 'ADM1') {
-      const code = countryCode(country);
-      if ([...regions].some(key => key.startsWith(code + '|'))) continue;
-    }
-    regions.add('manual|' + norm(p.countryCode || p.country) + '|' + (p.adminLevel || 'ADM1') + '|' + norm(p.name));
+    return feature ? countryCode(feature) : norm(p.countryCode || p.country);
+  };
+  const countries = new Set(data.places.filter(p => p.countryCode || p.country).map(canonicalCountry));
+  for (const c of data.visitedCountries) {
+    const code = typeof c === 'string' ? c : c && c.code;
+    if (code) countries.add(canonicalCountry({countryCode:code}));
+  }
+  const regions = new Set(resolvedVisitedRegions);
+  for (const p of getRegionEntries()) {
+    if (!p.countryCode && !p.country) continue;
+    const code = canonicalCountry(p), level = p.adminLevel || 'ADM1';
+    const key = code + '|' + level + '|' + norm(p.name);
+    if (!resolvedRegionNames.has(key)) regions.add('manual|' + key);
   }
   renderPassport({countries:countries.size, cities:getCityEntries().length, regions:regions.size});
 }
