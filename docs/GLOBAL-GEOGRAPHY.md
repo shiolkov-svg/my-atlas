@@ -152,3 +152,11 @@ Candidate fallbacks, in order of suitability for a future implementation:
 3. **UN OCHA COD-AB / UN SALB** — useful country-specific authoritative or operational layers, but availability, terms, and attribution differ by individual dataset. Every layer needs a licence check before inclusion.
 
 No fallback is silently substituted yet. The loader and UI should expose the actual provider and data quality so that users can distinguish national-source geometry from generalized or community-mapped boundaries. This avoids false confidence and prevents a missing country dataset from being mistaken for a complete region map.
+
+## Visited-region persistence hardening (27 Dec 2026)
+
+The app rebuilds persistent ADM1 overlays from saved place records whenever data changes or the basemap finishes loading. The refresh now clears obsolete overlays before rebuilding and loads the required country datasets concurrently. Country matching normalizes stored ISO-2/ISO-3 codes, while preserving exact country-name matching for legacy records.
+
+The browser acceptance test now explicitly asserts that a saved city shades its containing region and that the ADM1 highlight is reconstructed after a page reload. This assertion is stronger than checking that the city appears in the list or that the country changes colour.
+
+The code and test are committed on `feature/global-geography-foundation`. A successful browser run has not yet been confirmed in this session; do not treat the acceptance test as passed until the repository's validation workflow reports success.
