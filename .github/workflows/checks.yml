@@ -1,0 +1,18 @@
+name: MY ATLAS checks
+on:
+  push:
+    branches: [feature/global-geography-foundation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  geo-data-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/geo-data.test.cjs
+      - run: node --check app.js
+      - run: node --check geo-data.js
