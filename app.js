@@ -52,8 +52,10 @@ function norm(s) {
   return String(s || '').trim().toLocaleLowerCase('ru').replace(/\s+/g, ' ');
 }
 function belongsToCountry(place, country) {
-  if (place.countryCode && (place.countryCode === country.code || (country.iso2 && place.countryCode.toUpperCase() === country.iso2))) return true;
-  return norm(place.country) === norm(country.name);
+  const code = String(place.countryCode || '').trim().toUpperCase();
+  if (code && (code === String(country.code).toUpperCase() || (country.iso2 && code === country.iso2.toUpperCase()))) return true;
+  const name = norm(place.country);
+  return !!name && name === norm(country.name);
 }
 function regionHasRecords(feature, country) {
   const name = window.MyAtlasGeo ? window.MyAtlasGeo.getRegionName(feature) : '';
@@ -73,6 +75,9 @@ function regionHasRecords(feature, country) {
 // The country dialog's temporary layer is independent of these overlays.
 async function refreshVisitedRegions() {
   const version = ++regionRefreshVersion;
+  // Never leave an obsolete overlay visible while a new dataset is loading.
+  for (const layer of visitedRegionLayers.values()) map.removeLayer(layer);
+  visitedRegionLayers.clear();
   resolvedVisitedRegions = new Set();
   resolvedRegionNames = new Set();
   renderPassportCounts();
@@ -86,28 +91,32 @@ async function refreshVisitedRegions() {
   for (const [code, layer] of visitedRegionLayers) {
     if (!needed.has(code)) { map.removeLayer(layer); visitedRegionLayers.delete(code); }
   }
-  for (const [code, country] of needed) {
+  await Promise.all(Array.from(needed, async ([code, country]) => {
     try {
       const geo = await window.MyAtlasGeo.loadAdminLevel(code, 'ADM1');
       if (version !== regionRefreshVersion) return;
-      const old = visitedRegionLayers.get(code);
-      if (old) { map.removeLayer(old); visitedRegionLayers.delete(code); }
       const matches = geo.features.filter(feature => regionHasRecords(feature, country));
       for (const feature of matches) {
         const props = feature.properties || {};
         resolvedVisitedRegions.add(code + '|' + (props.__myAtlasCode || window.MyAtlasGeo.getRegionName(feature)));
         resolvedRegionNames.add(code + '|' + (props.__myAtlasLevel || 'ADM1') + '|' + norm(window.MyAtlasGeo.getRegionName(feature)));
       }
+      if (matches.length) {
+        const layer = L.geoJSON({type:'FeatureCollection', features:matches}, {
+          interactive:false,
+          style:{color:'#547765', weight:1, fillColor:'#4f8068', fillOpacity:.78}
+        }).addTo(map);
+        visitedRegionLayers.set(code, layer);
+        if (visitedMarkersLayer) visitedMarkersLayer.eachLayer(marker => marker.bringToFront && marker.bringToFront());
+      }
       renderPassportCounts();
-      if (!matches.length) continue;
-      const layer = L.geoJSON({type:'FeatureCollection', features:matches}, {
-        interactive:false,
-        style:{color:'#547765', weight:1, fillColor:'#4f8068', fillOpacity:.78}
-      }).addTo(map);
-      visitedRegionLayers.set(code, layer);
-      if (visitedMarkersLayer) visitedMarkersLayer.eachLayer(marker => marker.bringToFront && marker.bringToFront());
-    } catch (error) { console.warn('ADM1 unavailable:', code, error); document.querySelector('.map-hint').textContent = 'Не удалось загрузить границы регионов ' + country.name + ': ' + error.message; }
-  }
+    } catch (error) {
+      if (version !== regionRefreshVersion) return;
+      console.warn('ADM1 unavailable:', code, error);
+      const hint = document.querySelector('.map-hint');
+      if (hint) hint.textContent = 'Не удалось загрузить границы регионов ' + country.name + ': ' + error.message;
+    }
+  }));
 }
 
 function styleRegion(feature) {
