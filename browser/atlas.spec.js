@@ -14,6 +14,9 @@ test.beforeEach(async ({page}) => {
 });
 
 test('country, region levels, city search, save and reload', async ({page}) => {
+  const browserDiagnostics = [];
+  page.on('pageerror', error => browserDiagnostics.push('pageerror: ' + error.message));
+  page.on('console', message => { if (message.type() === 'error' || message.type() === 'warning') browserDiagnostics.push(message.type() + ': ' + message.text()); });
   await page.locator('#map .leaflet-interactive').first().dispatchEvent('click');
   await expect(page.locator('#countryDialog')).toBeVisible();
   await expect(page.locator('#countryGeoInfo')).toContainText('Fixture');
@@ -31,7 +34,13 @@ test('country, region levels, city search, save and reload', async ({page}) => {
   await page.reload();
   await expect(page.locator('#visitedCitiesList')).toContainText('Paris');
   // The ADM1 highlight must survive reload and be rebuilt from saved coordinates.
-  await expect(page.locator('#map path.leaflet-interactive[fill="#4f8068"]').first()).toBeVisible({timeout:15000});
+  const mapState = await page.evaluate(() => ({
+    hint: document.querySelector('.map-hint')?.textContent,
+    paths: [...document.querySelectorAll('#map path.leaflet-interactive')].map(path => path.getAttribute('fill')),
+    geoCache: Object.keys(localStorage).filter(key => key.startsWith('my-atlas-geo-')),
+    saved: JSON.parse(localStorage.getItem('my-atlas-data-v02') || '{}')
+  }));
+  await expect(page.locator('#map path.leaflet-interactive[fill="#4f8068"]').first(), JSON.stringify({mapState,browserDiagnostics})).toBeVisible({timeout:15000});
   await expect(page.locator('#cityCount')).toHaveText('1');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('my-atlas-data-v02')));
   expect(saved.places[0].latitude).toBe(48.86);
