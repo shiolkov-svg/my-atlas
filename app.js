@@ -163,7 +163,7 @@ async function showCountryRegions(country, level = selectedAdminLevel) {
       style: styleRegion,
       onEachFeature: (feature, layer) => layer.on({
         mouseover: e => e.target.setStyle({ weight:2, color:'#315b47', fillOpacity:.9 }),
-        mouseout: e => regionLayer && regionLayer.resetStyle(e.target),
+        mouseout: e => e.target.setStyle(styleRegion(feature)), // preserve live visit highlighting after hover
         click: () => openRegion(feature)
       })
     }).addTo(map);
@@ -567,7 +567,7 @@ fetch('https://raw.githubusercontent.com/datasets/geo-countries/main/data/countr
       onEachFeature: (feature, layer) => {
         layer.on({
           mouseover: e => e.target.setStyle({ weight:1.5, color:'#6e8d7c' }),
-          mouseout: e => countryLayer.resetStyle(e.target),
+          mouseout: e => e.target.setStyle(styleCountry(feature)), // preserve live country state after hover
           click: () => openCountry(feature)
         });
       }
