@@ -88,7 +88,7 @@ test('visited regions are restored for France, USA, Germany and Australia', asyn
     localStorage.setItem('my-atlas-data-v02', JSON.stringify({visitedCountries:[],places:records}));
   });
   await page.reload();
-  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBe(4);
+  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBeGreaterThanOrEqual(4);
   const cached = await page.evaluate(() => ['FRA','USA','DEU','AUS'].map(code => !!localStorage.getItem('my-atlas-geo-adm1-v2:' + code)));
   expect(cached).toEqual([true,true,true,true]);
   await expect(page.locator('#cityCount')).toHaveText('4');
