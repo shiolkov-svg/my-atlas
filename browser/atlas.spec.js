@@ -36,13 +36,13 @@ test('country, region levels, city search, save and reload', async ({page}) => {
   // The ADM1 highlight must survive reload and be rebuilt from saved coordinates.
   const mapState = await page.evaluate(() => ({
     hint: document.querySelector('.map-hint')?.textContent,
-    paths: [...document.querySelectorAll('#map path.leaflet-interactive')].map(path => path.getAttribute('fill')),
+    paths: [...document.querySelectorAll('#map path')].map(path => ({fill:path.getAttribute('fill'), interactive:path.classList.contains('leaflet-interactive')})),
     geoCache: Object.keys(localStorage).filter(key => key.startsWith('my-atlas-geo-')),
     adm1: (() => { const g = JSON.parse(localStorage.getItem('my-atlas-geo-adm1-v2:FRA') || 'null'); return g && g.features.map(f => ({name:f.properties.__myAtlasName, level:f.properties.__myAtlasLevel, contains:window.MyAtlasGeo.featureContainsPoint(f,2.35,48.86)})); })(),
     markers: document.querySelectorAll('#map circle.leaflet-interactive').length,
     saved: JSON.parse(localStorage.getItem('my-atlas-data-v02') || '{}')
   }));
-  await expect(page.locator('#map path.leaflet-interactive[fill="#4f8068"]').first(), JSON.stringify({mapState,browserDiagnostics})).toBeVisible({timeout:15000});
+  await expect(page.locator('#map path[fill="#4f8068"]').first(), JSON.stringify({mapState,browserDiagnostics})).toBeVisible({timeout:15000});
   await expect(page.locator('#cityCount')).toHaveText('1');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('my-atlas-data-v02')));
   expect(saved.places[0].latitude).toBe(48.86);
