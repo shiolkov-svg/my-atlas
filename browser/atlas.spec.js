@@ -93,3 +93,15 @@ test('visited regions are restored for France, USA, Germany and Australia', asyn
   expect(cached).toEqual([true,true,true,true]);
   await expect(page.locator('#cityCount')).toHaveText('4');
 });
+
+
+test('mobile layout keeps map and entry form usable without horizontal overflow', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('#map')).toBeVisible();
+  const dimensions = await page.evaluate(() => ({viewport:document.documentElement.clientWidth,content:document.documentElement.scrollWidth}));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+  await page.locator('#addPlaceBtn').click();
+  await expect(page.locator('#placeDialog')).toBeVisible();
+  await expect(page.locator('#placeName')).toBeVisible();
+  await expect(page.locator('#savePlaceBtn')).toBeVisible();
+});
