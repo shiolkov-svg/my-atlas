@@ -34,8 +34,10 @@ function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render();
   refreshVisitedRegions();
-  if (countryLayer) countryLayer.setStyle(styleCountry);
-  if (regionLayer) regionLayer.setStyle(styleRegion);
+  // Leaflet GeoJSON.setStyle expects a style object, not a callback.
+  // Re-evaluate each feature so saved visits immediately update its fill.
+  if (countryLayer) countryLayer.eachLayer(layer => layer.setStyle(styleCountry(layer.feature)));
+  if (regionLayer) regionLayer.eachLayer(layer => layer.setStyle(styleRegion(layer.feature)));
 }
 function esc(s = '') {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
