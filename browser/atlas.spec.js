@@ -60,3 +60,36 @@ test('legacy data and manual entry', async ({page}) => {
   await expect(page.locator('#placesList')).toContainText('Museum');
   await expect(page.locator('#placesList')).toContainText('Lyon');
 });
+
+
+test('visited regions are restored for France, USA, Germany and Australia', async ({page}) => {
+  const fixtures = {
+    FRA: {name:'Île-de-France', ring:[[1,47],[4,47],[4,50],[1,50],[1,47]]},
+    USA: {name:'New York', ring:[[-75,40],[-73,40],[-73,42],[-75,42],[-75,40]]},
+    DEU: {name:'Berlin', ring:[[13,52],[14,52],[14,53],[13,53],[13,52]]},
+    AUS: {name:'New South Wales', ring:[[150,-35],[152,-35],[152,-32],[150,-32],[150,-35]]}
+  };
+  await page.route('**/api/current/gbOpen/**', async route => {
+    const code = new URL(route.request().url()).pathname.split('/').filter(Boolean).at(-2);
+    await route.fulfill({json:{simplifiedGeometryGeoJSON:'https://example.test/regions/' + code,boundarySource:'Fixture'}});
+  });
+  await page.route('https://example.test/regions/**', async route => {
+    const code = new URL(route.request().url()).pathname.split('/').at(-1);
+    const fixture = fixtures[code];
+    await route.fulfill({json:collection([{type:'Feature',properties:{shapeName:fixture.name,shapeID:code+'-1'},geometry:{type:'Polygon',coordinates:[fixture.ring]}}])});
+  });
+  await page.evaluate(() => {
+    const records = [
+      {id:'fr',name:'Paris',country:'France',countryCode:'FRA',type:'city',latitude:48.86,longitude:2.35},
+      {id:'us',name:'New York',country:'United States',countryCode:'USA',type:'city',latitude:40.7,longitude:-74},
+      {id:'de',name:'Berlin',country:'Germany',countryCode:'DEU',type:'city',latitude:52.5,longitude:13.4},
+      {id:'au',name:'Sydney',country:'Australia',countryCode:'AUS',type:'city',latitude:-33.8,longitude:151.2}
+    ];
+    localStorage.setItem('my-atlas-data-v02', JSON.stringify({visitedCountries:[],places:records}));
+  });
+  await page.reload();
+  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBe(4);
+  const cached = await page.evaluate(() => ['FRA','USA','DEU','AUS'].map(code => !!localStorage.getItem('my-atlas-geo-adm1-v2:' + code)));
+  expect(cached).toEqual([true,true,true,true]);
+  await expect(page.locator('#cityCount')).toHaveText('4');
+});
