@@ -75,22 +75,30 @@ function regionHasRecords(feature, country) {
 // The country dialog's temporary layer is independent of these overlays.
 async function refreshVisitedRegions() {
   const version = ++regionRefreshVersion;
-  // Never leave an obsolete overlay visible while a new dataset is loading.
   for (const layer of visitedRegionLayers.values()) map.removeLayer(layer);
   visitedRegionLayers.clear();
   resolvedVisitedRegions = new Set();
   resolvedRegionNames = new Set();
   renderPassportCounts();
+
+  // Build the country queue from saved records first. The country basemap may
+  // expose incomplete ISO properties for some territories, while a saved city
+  // already carries the canonical ISO-3 selected during entry.
   const needed = new Map();
-  for (const feature of countryFeatures) {
-    const country = { name:countryName(feature), code:countryCode(feature), iso2:window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
-    const records = data.places.filter(p => belongsToCountry(p, country) &&
-      (p.type === 'city' || p.type === 'place' || p.type === 'region'));
-    if (records.length) needed.set(country.code, country);
+  for (const place of data.places) {
+    if (!['city', 'place', 'region'].includes(place.type)) continue;
+    let code = String(place.countryCode || '').trim().toUpperCase();
+    let country = code ? {name:place.country || code, code} : null;
+    if (!/^[A-Z]{3}$/.test(code)) {
+      const feature = countryFeatures.find(f => norm(countryName(f)) === norm(place.country));
+      if (!feature) continue;
+      code = countryCode(feature);
+      country = {name:countryName(feature), code, iso2:window.MyAtlasGeo.getCountryISO2(feature.properties || {})};
+    }
+    if (!country || !/^[A-Z]{3}$/.test(code)) continue;
+    if (!needed.has(code)) needed.set(code, country);
   }
-  for (const [code, layer] of visitedRegionLayers) {
-    if (!needed.has(code)) { map.removeLayer(layer); visitedRegionLayers.delete(code); }
-  }
+
   await Promise.all(Array.from(needed, async ([code, country]) => {
     try {
       const geo = await window.MyAtlasGeo.loadAdminLevel(code, 'ADM1');
@@ -118,7 +126,6 @@ async function refreshVisitedRegions() {
     }
   }));
 }
-
 function styleRegion(feature) {
   const visited = selectedCountry && regionHasRecords(feature, selectedCountry);
   return { color:'#547765', weight:1, fillColor:visited ? '#4f8068' : '#dce9e1', fillOpacity:visited ? .88 : .48 };
