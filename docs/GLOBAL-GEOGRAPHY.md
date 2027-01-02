@@ -157,6 +157,10 @@ No fallback is silently substituted yet. The loader and UI should expose the act
 
 The app rebuilds persistent ADM1 overlays from saved place records whenever data changes or the basemap finishes loading. The refresh now clears obsolete overlays before rebuilding and loads the required country datasets concurrently. Country matching normalizes stored ISO-2/ISO-3 codes, while preserving exact country-name matching for legacy records.
 
-The browser acceptance test now explicitly asserts that a saved city shades its containing region and that the ADM1 highlight is reconstructed after a page reload. This assertion is stronger than checking that the city appears in the list or that the country changes colour.
+The browser acceptance test now explicitly asserts that saved cities shade their containing ADM1 regions and that highlights are reconstructed after a page reload. This assertion is stronger than checking that a city appears in the list or that the country changes colour.
 
-The code and test are committed on `feature/global-geography-foundation`. A successful browser run has not yet been confirmed in this session; do not treat the acceptance test as passed until the repository's validation workflow reports success.
+### Expanded persistence acceptance run (2 Jan 2027)
+
+Commit `7a863a6574e2acaeca7341c68a1a79ef9bd7721d` expands the browser scenario to eight cities across seven countries: Paris and Nice (two distinct ADM1 fixtures in France), New York, Berlin, Sydney, Orenburg, Aktobe, and London. The test checks that all eight saved coordinates fall inside the expected region fixtures, that all seven country ADM1 caches are present, that at least eight region paths are highlighted, and that the saved city count is restored after reload.
+
+GitHub Actions run `53286774592` completed successfully on 2 Jan 2027: JavaScript syntax checks and browser acceptance tests both passed. The browser test stubs GeoBoundaries metadata and polygon responses; it validates app persistence and region matching logic, not the accuracy or completeness of live global boundaries.
