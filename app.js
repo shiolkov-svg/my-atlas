@@ -65,16 +65,16 @@ function regionHasRecords(feature, country) {
   return data.places.some(p => {
     if (!belongsToCountry(p, country)) return false;
     if (p.type === 'region') return (p.adminLevel || 'ADM1') === level && norm(p.name) === norm(name);
-    if (p.type !== 'city' && p.type !== 'place') return false;
+    if ((p.type !== 'city' && p.type !== 'place') || level !== 'ADM1') return false;
     if (p.latitude !== null && p.latitude !== undefined && p.longitude !== null && p.longitude !== undefined) {
       if (window.MyAtlasGeo.featureContainsPoint(feature, p.longitude, p.latitude)) return true;
     }
-    return level === 'ADM1' && p.region && norm(p.region) === norm(name);
+    return !!(p.region && norm(p.region) === norm(name));
   });
 }
 
-// Persistent ADM1 overlays for every country with recorded cities/places.
-// The country dialog's temporary layer is independent of these overlays.
+// Persistent overlays are rebuilt for every administrative level represented
+// by saved region records. City/place coordinates continue to resolve to ADM1.
 async function refreshVisitedRegions() {
   const version = ++regionRefreshVersion;
   for (const layer of visitedRegionLayers.values()) map.removeLayer(layer);
@@ -83,9 +83,6 @@ async function refreshVisitedRegions() {
   resolvedRegionNames = new Set();
   renderPassportCounts();
 
-  // Build the country queue from saved records first. The country basemap may
-  // expose incomplete ISO properties for some territories, while a saved city
-  // already carries the canonical ISO-3 selected during entry.
   const needed = new Map();
   for (const place of data.places) {
     if (!['city', 'place', 'region'].includes(place.type)) continue;
@@ -98,33 +95,39 @@ async function refreshVisitedRegions() {
       country = {name:countryName(feature), code, iso2:window.MyAtlasGeo.getCountryISO2(feature.properties || {})};
     }
     if (!country || !/^[A-Z]{3}$/.test(code)) continue;
-    if (!needed.has(code)) needed.set(code, country);
+
+    const level = place.type === 'region' && /^ADM[123]$/.test(place.adminLevel || '')
+      ? place.adminLevel
+      : 'ADM1';
+    const key = code + '|' + level;
+    if (!needed.has(key)) needed.set(key, {code, country, level});
   }
 
-  await Promise.all(Array.from(needed, async ([code, country]) => {
+  await Promise.all(Array.from(needed.values(), async ({code, country, level}) => {
     try {
-      const geo = await window.MyAtlasGeo.loadAdminLevel(code, 'ADM1');
+      const geo = await window.MyAtlasGeo.loadAdminLevel(code, level);
       if (version !== regionRefreshVersion) return;
       const matches = geo.features.filter(feature => regionHasRecords(feature, country));
       for (const feature of matches) {
         const props = feature.properties || {};
-        resolvedVisitedRegions.add(code + '|' + (props.__myAtlasCode || window.MyAtlasGeo.getRegionName(feature)));
-        resolvedRegionNames.add(code + '|' + (props.__myAtlasLevel || 'ADM1') + '|' + norm(window.MyAtlasGeo.getRegionName(feature)));
+        const name = window.MyAtlasGeo.getRegionName(feature);
+        resolvedVisitedRegions.add(code + '|' + (props.__myAtlasCode || name));
+        resolvedRegionNames.add(code + '|' + (props.__myAtlasLevel || level) + '|' + norm(name));
       }
       if (matches.length) {
         const layer = L.geoJSON({type:'FeatureCollection', features:matches}, {
           interactive:false,
           style:{color:'#547765', weight:1, fillColor:'#4f8068', fillOpacity:.78}
         }).addTo(map);
-        visitedRegionLayers.set(code, layer);
+        visitedRegionLayers.set(code + '|' + level, layer);
         if (visitedMarkersLayer) visitedMarkersLayer.eachLayer(marker => marker.bringToFront && marker.bringToFront());
       }
       renderPassportCounts();
     } catch (error) {
       if (version !== regionRefreshVersion) return;
-      console.warn('ADM1 unavailable:', code, error);
+      console.warn(level + ' unavailable:', code, error);
       const hint = document.querySelector('.map-hint');
-      if (hint) hint.textContent = 'Не удалось загрузить границы регионов ' + country.name + ': ' + error.message;
+      if (hint) hint.textContent = 'Не удалось загрузить границы ' + level + ' для ' + country.name + ': ' + error.message;
     }
   }));
 }
