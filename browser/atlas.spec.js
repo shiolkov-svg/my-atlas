@@ -69,7 +69,10 @@ test('legacy data and manual entry', async ({page}) => {
 
 test('visited regions are restored across seven countries and continents', async ({page}) => {
   const fixtures = {
-    FRA: {name:'Île-de-France', ring:[[1,47],[4,47],[4,50],[1,50],[1,47]]},
+    FRA: [
+      {name:'Île-de-France', ring:[[1,47],[4,47],[4,50],[1,50],[1,47]]},
+      {name:'Provence-Alpes-Côte d’Azur', ring:[[6,42],[8,42],[8,44],[6,44],[6,42]]}
+    ],
     USA: {name:'New York', ring:[[-75,40],[-73,40],[-73,42],[-75,42],[-75,40]]},
     DEU: {name:'Berlin', ring:[[13,52],[14,52],[14,53],[13,53],[13,52]]},
     AUS: {name:'New South Wales', ring:[[150,-35],[152,-35],[152,-32],[150,-32],[150,-35]]},
@@ -83,12 +86,13 @@ test('visited regions are restored across seven countries and continents', async
   });
   await page.route('https://example.test/regions/**', async route => {
     const code = new URL(route.request().url()).pathname.split('/').at(-1);
-    const fixture = fixtures[code];
-    await route.fulfill({json:collection([{type:'Feature',properties:{shapeName:fixture.name,shapeID:code+'-1'},geometry:{type:'Polygon',coordinates:[fixture.ring]}}])});
+    const fixturesForCountry = Array.isArray(fixtures[code]) ? fixtures[code] : [fixtures[code]];
+    await route.fulfill({json:collection(fixturesForCountry.map((fixture,index)=>({type:'Feature',properties:{shapeName:fixture.name,shapeID:code+'-'+(index+1)},geometry:{type:'Polygon',coordinates:[fixture.ring]}})))});
   });
   await page.evaluate(() => {
     const records = [
       {id:'fr',name:'Paris',country:'France',countryCode:'FRA',type:'city',latitude:48.86,longitude:2.35},
+      {id:'nice',name:'Nice',country:'France',countryCode:'FRA',type:'city',latitude:43.70,longitude:7.26},
       {id:'us',name:'New York',country:'United States',countryCode:'USA',type:'city',latitude:40.7,longitude:-74},
       {id:'de',name:'Berlin',country:'Germany',countryCode:'DEU',type:'city',latitude:52.5,longitude:13.4},
       {id:'au',name:'Sydney',country:'Australia',countryCode:'AUS',type:'city',latitude:-33.8,longitude:151.2},
@@ -99,10 +103,17 @@ test('visited regions are restored across seven countries and continents', async
     localStorage.setItem('my-atlas-data-v02', JSON.stringify({visitedCountries:[],places:records}));
   });
   await page.reload();
-  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBeGreaterThanOrEqual(7);
-  const cached = await page.evaluate(() => ['FRA','USA','DEU','AUS','RUS','KAZ','GBR'].map(code => !!localStorage.getItem('my-atlas-geo-adm1-v2:' + code)));
-  expect(cached).toEqual([true,true,true,true,true,true,true]);
-  await expect(page.locator('#cityCount')).toHaveText('7');
+  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBeGreaterThanOrEqual(8);
+  const validation = await page.evaluate(() => {
+    const points = {FRA:[[2.35,48.86],[7.26,43.70]],USA:[[-74,40.7]],DEU:[[13.4,52.5]],AUS:[[151.2,-33.8]],RUS:[[55.1,51.77]],KAZ:[[57.17,50.28]],GBR:[[-0.12,51.5]]};
+    return Object.fromEntries(Object.entries(points).map(([code,coordinates]) => {
+      const geo = JSON.parse(localStorage.getItem('my-atlas-geo-adm1-v2:' + code) || 'null');
+      return [code, {cached:!!geo, pointsInside:!!geo && coordinates.every(([lon,lat]) => geo.features.some(feature => window.MyAtlasGeo.featureContainsPoint(feature,lon,lat))), featureCount:geo?.features.length || 0}];
+    }));
+  });
+  expect(Object.values(validation).every(item => item.cached && item.pointsInside)).toBe(true);
+  expect(validation.FRA.featureCount).toBe(2);
+  await expect(page.locator('#cityCount')).toHaveText('8');
 });
 
 
