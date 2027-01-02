@@ -117,6 +117,41 @@ test('visited regions are restored across seven countries and continents', async
 });
 
 
+
+test('explicit ADM2 and ADM3 region visits are restored after reload', async ({page}) => {
+  const levelFixtures = {
+    ADM2:{name:'County North',ring:[[1,47],[4,47],[4,50],[1,50],[1,47]]},
+    ADM3:{name:'Municipality Central',ring:[[1.5,48],[3,48],[3,49.5],[1.5,49.5],[1.5,48]]}
+  };
+  await page.route('**/api/current/gbOpen/**', async route => {
+    const parts = new URL(route.request().url()).pathname.split('/').filter(Boolean);
+    const level = parts.at(-1);
+    await route.fulfill({json:{simplifiedGeometryGeoJSON:'https://example.test/regions/FRA-' + level,boundarySource:'Fixture'}});
+  });
+  await page.route('https://example.test/regions/FRA-**', async route => {
+    const level = new URL(route.request().url()).pathname.split('-').at(-1);
+    const fixture = levelFixtures[level];
+    await route.fulfill({json:collection([{type:'Feature',properties:{shapeName:fixture.name,shapeID:'fr-'+level},geometry:{type:'Polygon',coordinates:[fixture.ring]}}])});
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('my-atlas-data-v02', JSON.stringify({
+      visitedCountries:[],
+      places:[
+        {id:'adm2',name:'County North',country:'France',countryCode:'FRA',type:'region',adminLevel:'ADM2'},
+        {id:'adm3',name:'Municipality Central',country:'France',countryCode:'FRA',type:'region',adminLevel:'ADM3'}
+      ]
+    }));
+  });
+  await page.reload();
+  await expect.poll(() => page.locator('#map path[fill="#4f8068"]').count(), {timeout:15000}).toBe(2);
+  const caches = await page.evaluate(() => ({
+    adm2:!!localStorage.getItem('my-atlas-geo-adm2-v2:FRA'),
+    adm3:!!localStorage.getItem('my-atlas-geo-adm3-v2:FRA')
+  }));
+  expect(caches).toEqual({adm2:true,adm3:true});
+  await expect(page.locator('#regionCount')).toHaveText('2');
+});
+
 test('mobile layout keeps map and entry form usable without horizontal overflow', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await expect(page.locator('#map')).toBeVisible();
