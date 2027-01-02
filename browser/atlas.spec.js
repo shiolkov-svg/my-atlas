@@ -29,10 +29,15 @@ test('country, region levels, city search, save and reload', async ({page}) => {
   await expect(page.locator('#placeAdminLevel')).toHaveValue('ADM2');
   await page.locator('#savePlaceBtn').click();
   await expect(page.locator('#countryPlacesList')).toContainText('Paris');
-  // A city visit must shade its containing region, not only the country.
-  await expect(page.locator('#map path.leaflet-interactive[fill="#4f8068"]').first()).toBeVisible();
+  // A city visit highlights its containing region, but does not mark the country visited.
+  await expect(page.locator('#map path[fill="#4f8068"]').first()).toBeVisible();
+  await expect(page.locator('#map .visited-place-marker')).toBeVisible();
+  await expect(page.locator('#countryCount')).toHaveText('0');
+  await expect(page.locator('#map path.leaflet-interactive[fill="#e8eeea"]').first()).toBeVisible();
   await page.reload();
   await expect(page.locator('#visitedCitiesList')).toContainText('Paris');
+  await expect(page.locator('#map .visited-place-marker')).toBeVisible();
+  await expect(page.locator('#countryCount')).toHaveText('0');
   // The ADM1 highlight must survive reload and be rebuilt from saved coordinates.
   const mapState = await page.evaluate(() => ({
     hint: document.querySelector('.map-hint')?.textContent,
@@ -110,4 +115,17 @@ test('mobile layout keeps map and entry form usable without horizontal overflow'
   await expect(page.locator('#placeDialog')).toBeVisible();
   await expect(page.locator('#placeName')).toBeVisible();
   await expect(page.locator('#savePlaceBtn')).toBeVisible();
+});
+
+
+test('a country is marked visited only after explicit confirmation', async ({page}) => {
+  await page.locator('#map .leaflet-interactive').first().click();
+  await expect(page.locator('#countryDialog')).toBeVisible();
+  await expect(page.locator('#countryCount')).toHaveText('0');
+  await page.locator('#toggleCountryVisited').click();
+  await expect(page.locator('#countryCount')).toHaveText('1');
+  await expect(page.locator('#map path.leaflet-interactive[fill="#b5d0bf"]').first()).toBeVisible();
+  await page.locator('#toggleCountryVisited').click();
+  await expect(page.locator('#countryCount')).toHaveText('0');
+  await expect(page.locator('#map path.leaflet-interactive[fill="#e8eeea"]').first()).toBeVisible();
 });
