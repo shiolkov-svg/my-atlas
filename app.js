@@ -252,7 +252,14 @@ function chooseCityResult(index) {
 
 function countryHasRecords(feature) {
   const country = { name: countryName(feature), code: countryCode(feature), iso2: window.MyAtlasGeo.getCountryISO2(feature.properties || {}) };
-  return data.visitedCountries.some(c => (typeof c === 'string' ? c : c.code) === country.code) || data.places.some(p => belongsToCountry(p, country));
+  // A city, region or place record does not mean the whole country was visited.
+  // Country fill is reserved for an explicit user action in the country dialog.
+  return data.visitedCountries.some(entry => {
+    const code = typeof entry === 'string' ? entry : entry && entry.code;
+    const name = typeof entry === 'object' && entry ? entry.name : '';
+    return (code && [country.code, country.iso2].some(value => value && String(value).toUpperCase() === String(code).toUpperCase())) ||
+      (name && norm(name) === norm(country.name));
+  });
 }
 function styleCountry(feature) {
   const hasRecords = countryHasRecords(feature);
@@ -287,7 +294,8 @@ function renderVisitedMarkers() {
   if (!located.length) return;
   visitedMarkersLayer = L.layerGroup(located.map(place =>
     L.circleMarker([Number(place.latitude), Number(place.longitude)], {
-      radius:5, color:'#ffffff', weight:2, fillColor:'#3d6e54', fillOpacity:.96
+      radius:7, color:'#ffffff', weight:2, fillColor:'#3d6e54', fillOpacity:.98,
+      className:'visited-place-marker'
     }).bindPopup('<strong>' + esc(place.name) + '</strong>' +
       (place.city || place.region || place.country ? '<br><small>' +
         esc([place.city, place.region, place.country].filter(Boolean).join(' · ')) +
@@ -309,16 +317,18 @@ function passportProgress(count, thresholds) {
   return {level, next, percent: next === undefined ? 100 : Math.round(100 * (count - base) / (next - base))};
 }
 function renderPassportCounts() {
-  const canonicalCountry = p => {
-    const feature = countryFeatures.find(f => belongsToCountry(p, {
-      name:countryName(f), code:countryCode(f), iso2:window.MyAtlasGeo.getCountryISO2(f.properties || {})
-    }));
-    return feature ? countryCode(feature) : norm(p.countryCode || p.country);
-  };
-  const countries = new Set(data.places.filter(p => p.countryCode || p.country).map(canonicalCountry));
-  for (const c of data.visitedCountries) {
-    const code = typeof c === 'string' ? c : c && c.code;
-    if (code) countries.add(canonicalCountry({countryCode:code}));
+  const countries = new Set();
+  for (const entry of data.visitedCountries) {
+    const code = typeof entry === 'string' ? entry : entry && entry.code;
+    const name = typeof entry === 'object' && entry ? entry.name : '';
+    const feature = countryFeatures.find(f => {
+      const featureCode = countryCode(f);
+      const featureISO2 = window.MyAtlasGeo.getCountryISO2(f.properties || {});
+      return (code && [featureCode, featureISO2].some(value => value && String(value).toUpperCase() === String(code).toUpperCase())) ||
+        (name && norm(name) === norm(countryName(f)));
+    });
+    const key = feature ? countryCode(feature) : String(code || name || '').trim().toUpperCase();
+    if (key) countries.add(key);
   }
   const regions = new Set(resolvedVisitedRegions);
   for (const p of getRegionEntries()) {
@@ -340,7 +350,11 @@ function renderPassport(counts) {
   }).join('');
 }
 function render() {
-  const countries = new Set(data.places.filter(p => p.country).map(p => norm(p.country)));
+  const countries = new Set(data.visitedCountries.map(entry => {
+    const code = typeof entry === 'string' ? entry : entry && entry.code;
+    const name = typeof entry === 'object' && entry ? entry.name : '';
+    return String(code || name || '').trim().toUpperCase();
+  }).filter(Boolean));
   const cities = getCityEntries();
   const regions = getRegionEntries();
   $('countryCount').textContent = countries.size;
@@ -389,7 +403,7 @@ function renderCountryDialog() {
   const records = data.places.filter(p => belongsToCountry(p, selectedCountry));
   $('countryStatus').textContent = records.length
     ? `В атласе ${records.length} ${records.length === 1 ? 'запись' : 'записей'} о посещённых местах.`
-    : 'Пока нет записей. Добавьте город, регион или конкретное место — страна не будет считаться посещённой целиком.';
+    : 'Пока нет записей. Добавление города, региона или места не отмечает всю страну — для этого используйте кнопку выше.';
   const list = $('countryPlacesList');
   if (!records.length) {
     list.innerHTML = '<div class="empty-state compact">Здесь пока нет городов и мест.</div>';
